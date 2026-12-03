@@ -10,7 +10,7 @@ async def main():
         pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
         await pg.route('**/three.min.js',lambda r:r.fulfill(body=THREE,content_type='application/javascript'))
         await pg.route('**/fonts.googleapis.com/**',lambda r:r.fulfill(body='',content_type='text/css'))
-        await pg.goto('file://'+S+'test_index.html'); await pg.wait_for_timeout(1500)
+        await pg.goto('file://'+S+'index_with_debug_hook.html'); await pg.wait_for_timeout(1500)
         for k,(th,ph,r) in enumerate([(0.75,0.5,None),(2.4,0.4,None),(-0.7,0.6,None),(0.0,1.2,None)]):
             await pg.evaluate(f"()=>{{const t=window.__t;t.cam.th={th};t.cam.ph={ph};}}"); await pg.wait_for_timeout(500)
             await pg.locator('#view').screenshot(path=S+f'lk_{k}.png')

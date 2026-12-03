@@ -8,7 +8,7 @@ async def newpage(b,est,vp=(1200,900),mockon=True):
     await pg.route('**/three.min.js',lambda r:r.fulfill(body=THREE,content_type='application/javascript'))
     await pg.route('**/fonts.googleapis.com/**',lambda r:r.fulfill(body='',content_type='text/css'))
     if mockon: await pg.add_init_script(mock(est))
-    await pg.goto('file://'+S+'test_index.html'); await pg.wait_for_timeout(600); await pg.click('#sCustom')
+    await pg.goto('file://'+S+'index_with_debug_hook.html'); await pg.wait_for_timeout(600); await pg.click('#sCustom')
     for i in range(4): await pg.set_input_files(f'#f{i}',S+f'photos/w{i+1}.jpg')
     await pg.wait_for_timeout(400); await pg.click('#build'); await pg.wait_for_timeout(9500); return pg
 STATE="""()=>({fitRowHidden:document.getElementById('fitRow').hidden,flags:[...document.querySelectorAll('#flags .flag b')].map(e=>e.textContent),pins:document.querySelectorAll('.pin').length,status:document.getElementById('capStatus').textContent,sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth})"""
