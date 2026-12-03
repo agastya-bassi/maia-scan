@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glasshouse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE: calm, confident proptech product, like a shipped SaaS console.
+   IDEA: a property file. A deep green binder spine holds four tools for one building.
+   PICTURE: each tool is the picture; the rail carries the building it is all about.
+   COLOUR and TYPE: deep green #00463c spine, white work surface, lime-white highlight, coral for trouble. Inter Tight + Inter.
+   LAYOUT: fixed rail left, tool fills the rest; on phones the rail becomes a top bar with scrolling tabs. */
+:root{color-scheme:light dark;
+  --spine:#00463c;--spine2:#0a5a4d;--spineInk:#ffffff;--spineMuted:rgba(255,255,255,.62);
+  --lime:#e6f5c8;--coral:#ff6f59;
+  --bg:light-dark(#f3f5f2,#0c1412);--surface:light-dark(#ffffff,#121d1a);--ink:light-dark(#0f1f1b,#e7efeb);
+  --muted:light-dark(#5b6b66,#93a39d);--line:light-dark(#dde3df,#22302c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+.app{display:grid;grid-template-columns:264px minmax(0,1fr);height:100%}
+.rail{background:var(--spine);color:var(--spineInk);display:flex;flex-direction:column;padding:22px 14px 18px;padding-left:max(14px,env(safe-area-inset-left,0px));gap:22px;overflow-y:auto;position:relative}
+.rail::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 60% at 0% 0%,rgba(230,245,200,.10),transparent 60%),radial-gradient(90% 40% at 100% 100%,rgba(255,255,255,.05),transparent 70%)}
+.brand{display:flex;align-items:center;gap:11px;padding:0 8px}
+.brand svg{width:34px;height:34px;flex:none}
+.brand b{font:700 22px/1 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.brand small{display:block;font-size:12px;color:var(--spineMuted);margin-top:4px}
+.prop{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px 12px 13px;display:grid;gap:8px}
+.prop .k{font-size:12px;color:var(--spineMuted)}
+.prop .n{font:600 15px/1.25 "Inter Tight",Inter,sans-serif}
+.prop .row{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:12px;border-radius:999px;padding:2px 9px;background:rgba(255,255,255,.1);white-space:nowrap}
+.tag.lime{background:var(--lime);color:#00463c;font-weight:600}
+nav{display:grid;gap:4px;position:relative;z-index:1}
+nav a{display:grid;grid-template-columns:36px minmax(0,1fr);gap:11px;align-items:center;padding:10px;border-radius:11px;color:var(--spineInk);text-decoration:none;transition:background .15s}
+nav a:hover{background:rgba(255,255,255,.07)}
+nav a[aria-current=page]{background:var(--lime);color:#00332b}
+nav a .ic{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.08)}
+nav a[aria-current=page] .ic{background:#00463c;color:var(--lime)}
+nav a svg{width:19px;height:19px}
+nav a b{display:block;font:600 14.5px/1.2 "Inter Tight",Inter,sans-serif}
+nav a span.d{display:block;font-size:12.5px;line-height:1.3;color:var(--spineMuted);margin-top:2px}
+nav a[aria-current=page] span.d{color:#2c5b50}
+.foot{margin-top:auto;font-size:12px;color:var(--spineMuted);padding:0 8px;position:relative;z-index:1}
+.main{display:flex;flex-direction:column;min-height:0;height:100%}
+.bar{display:flex;align-items:center;gap:14px;padding:14px 26px 12px;padding-right:max(26px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line);background:var(--surface)}
+.bar h1{margin:0;font:700 20px/1.15 "Inter Tight",Inter,sans-serif;letter-spacing:-.01em}
+.bar p{margin:2px 0 0;color:var(--muted);font-size:13.5px}
+.bar .live{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.bar .live i{width:8px;height:8px;border-radius:50%;background:#2fae7b;box-shadow:0 0 0 4px rgba(47,174,123,.16)}
+.frames{flex:1;min-height:0;position:relative}
+.frames iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg);opacity:0;transition:opacity .25s ease;pointer-events:none}
+.frames iframe.on{opacity:1;pointer-events:auto}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px}
+@media (max-width:820px){
+  body{overflow:auto}
+  .app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:100dvh}
+  .rail{flex-direction:row;align-items:center;padding:10px 12px;padding-left:max(12px,env(safe-area-inset-left,0px));gap:12px;overflow:visible}
+  .brand small,.prop,.foot,nav a span.d{display:none}
+  .brand b{font-size:19px}.brand svg{width:28px;height:28px}
+  nav{display:flex;overflow-x:auto;gap:4px;scrollbar-width:none;flex:1}
+  nav::-webkit-scrollbar{display:none}
+  nav a{grid-template-columns:auto auto;gap:7px;padding:7px 11px 7px 7px;flex:none;min-height:44px}
+  nav a .ic{width:30px;height:30px}
+  .bar{padding:10px 16px}.bar .live{display:none}.bar h1{font-size:17px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#e6f5c8"/><path d="M9 20.5 20 11l11 9.5V30a1.5 1.5 0 0 1-1.5 1.5h-19A1.5 1.5 0 0 1 9 30z" fill="#00463c"/><path d="M13 24h14M13 27.5h14" stroke="#e6f5c8" stroke-width="1.6" stroke-linecap="round"/><circle cx="20" cy="19.5" r="2.4" fill="#ff6f59"/></svg>
+      <div><b>Glasshouse</b></div>
+    </div>
+    <div class="prop">
+      <div class="k">Sample property</div>
+      <div class="n">The Standard at Los Angeles</div>
+      <div class="k">3900 S Figueroa St · opened 2026</div>
+      <div class="row"><span class="tag lime">Score 2 / 10</span><span class="tag">1,261 beds</span><span class="tag">8 stories</span></div>
+    </div>
+    <nav id="nav" aria-label="Features"></nav>
+  </aside>
+  <section class="main">
+    <header class="bar"><div><h1 id="title">3D Scan</h1><p id="sub"></p></div><span class="live"><i></i>All changes saved</span></header>
+    <div class="frames" id="frames"><div class="load" id="load">Loading</div></div>
+  </section>
+</div>
+<script>
+{
+const F=[
+ {id:'scan',file:'scan.html',name:'3D Scan',d:'Phone scan to a 3D room with defect flags',sub:'Capture a room, measure it, and flag cracks, stains and worn surfaces.',
+  ic:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="m12 7 5 3v5l-5 3-5-3v-5z"/><path d="m7 10 5 3 5-3M12 13v5"/>'},
+ {id:'planner',file:'planner.html',name:'Room Fit',d:'Plan furniture before move-in',sub:'Drop in furniture at real sizes and see what fits, room by room.',
+  ic:'<rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 12h7v8.5M14 3.5v5h6.5"/><rect x="13" y="13" width="4.5" height="4.5" rx=".8"/>'},
+ {id:'capex',file:'capex.html',name:'Building Score',d:'Condition score and 5-year CapEx',sub:'How much this building will need to spend, and how it compares nearby.',
+  ic:'<path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="7" rx=".6"/><rect x="10.5" y="7" width="3" height="11" rx=".6"/><rect x="15.5" y="4" width="3" height="14" rx=".6"/>'}
+];
+const nav=document.getElementById('nav'),frames=document.getElementById('frames'),made={};
+nav.innerHTML=F.map(f=>`<a href="#${f.id}" data-id="${f.id}"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${f.ic}</svg></span><span><b>${f.name}</b><span class="d">${f.d}</span></span></a>`).join('');
+function syncTheme(fr){try{const t=document.documentElement.getAttribute('data-theme'),r=fr.contentDocument&&fr.contentDocument.documentElement;if(!r)return;if(t)r.setAttribute('data-theme',t);else r.removeAttribute('data-theme');}catch(e){}}
+function show(id){
+  const f=F.find(x=>x.id===id)||F[0];
+  if(!made[f.id]){const fr=document.createElement('iframe');fr.src=f.file;fr.title=f.name;fr.addEventListener('load',()=>{syncTheme(fr);document.getElementById('load').hidden=true;});frames.appendChild(fr);made[f.id]=fr;}
+  for(const k in made)made[k].classList.toggle('on',k===f.id);
+  nav.querySelectorAll('a').forEach(a=>{if(a.dataset.id===f.id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+  document.getElementById('title').textContent=f.name;document.getElementById('sub').textContent=f.sub;
+  nav.querySelector('[aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+const route=()=>show((location.hash||'#scan').slice(1));
+addEventListener('hashchange',route);route();
+new MutationObserver(()=>{for(const k in made)syncTheme(made[k]);}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}
+</script>
+</body>
+</html>

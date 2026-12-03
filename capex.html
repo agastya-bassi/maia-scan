@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building Score</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE: a newspaper graphics desk writing up one building for a property manager.
+   IDEA: a capital plan page. The finding first, then the timeline of when each system wears out.
+   PICTURE: a 20-year systems timeline with the 5-year budget window shaded, plus the 1 to 10 score bar.
+   COLOUR and TYPE: deep green band, white below, lime highlight, coral for spending pressure. Inter Tight + Inter.
+   LAYOUT: finding band with key figures, then score, timeline, top five, budget by year, comparison, open items, sources. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0c1412);--surface:light-dark(#f5f7f4,#121d1a);--ink:light-dark(#0f1f1b,#e7efeb);--muted:light-dark(#5b6b66,#93a39d);--line:light-dark(#e1e6e2,#22302c);
+  --brand:light-dark(#00463c,#8fd3b0);--band:#00463c;--lime:#e6f5c8;--coral:light-dark(#e0533d,#ff8a73);--soft:light-dark(#e6f5c8,#1d3a2f);--ok:light-dark(#1f8a5b,#7fd6a6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.band{padding:clamp(24px,3.4vw,46px) clamp(16px,4vw,48px)}
+.hero{background:var(--band);color:#fff;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:0;background:radial-gradient(70% 90% at 100% 0%,rgba(230,245,200,.13),transparent 60%);pointer-events:none}
+.in{max-width:1180px;margin:0 auto;position:relative;z-index:1}
+.eyebrow{font-size:14px;color:rgba(255,255,255,.72);margin:0 0 8px}
+h1{font:700 clamp(28px,3.6vw,44px)/1.07 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:0;text-wrap:balance;max-width:24ch}
+.lede{max-width:66ch;color:rgba(255,255,255,.82);margin:14px 0 0;font-size:16.5px}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:28px;border-top:1px solid rgba(255,255,255,.2)}
+.fig{padding:16px 18px 4px 0;border-right:1px solid rgba(255,255,255,.14)}
+.fig:last-child{border-right:0}
+.fig+.fig{padding-left:18px}
+.fig b{display:block;font:700 clamp(26px,3vw,38px)/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.fig span{font-size:13.5px;color:rgba(255,255,255,.72)}
+.scale{margin-top:26px;display:grid;grid-template-columns:repeat(10,1fr);gap:4px;max-width:620px}
+.scale div{height:34px;border-radius:7px;background:rgba(255,255,255,.1);display:grid;place-items:center;font:600 13px "Inter Tight",Inter;color:rgba(255,255,255,.6);position:relative;transition:background .3s,color .3s}
+.scale div.on{background:var(--lime);color:#00463c;font-size:16px}
+.scale div.was{outline:2px dashed rgba(230,245,200,.6);outline-offset:-2px}
+.scaleL{display:flex;justify-content:space-between;max-width:620px;font-size:13px;color:rgba(255,255,255,.65);margin-top:6px}
+h2{font:700 clamp(22px,2.4vw,28px)/1.15 "Inter Tight",Inter,sans-serif;letter-spacing:-.015em;margin:0 0 6px;text-wrap:balance}
+.dek{color:var(--muted);margin:0 0 20px;max-width:70ch}
+section+section{border-top:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:500;color:var(--muted);font-size:13.5px;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}
+td{padding:11px 10px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.tot td{font-weight:700;border-bottom:0;border-top:2px solid var(--ink)}
+.adj{display:inline-block;min-width:40px;text-align:center;border-radius:7px;padding:1px 8px;font-weight:600;font-variant-numeric:tabular-nums}
+.adj.neg{background:var(--soft);color:var(--brand)}.adj.pos{background:color-mix(in srgb,var(--coral) 15%,transparent);color:var(--coral)}.adj.z{background:var(--surface);color:var(--muted)}
+.muted{color:var(--muted)}
+.small{font-size:13.5px;color:var(--muted)}
+.toggles{display:grid;gap:10px;margin-top:16px}
+.tg{display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;font-size:14.5px;min-height:44px}
+.tg input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--brand);flex:none}
+.tg b{display:block;font-weight:600}
+.note{background:var(--surface);border-radius:14px;padding:16px 18px;font-size:14.5px}
+.note h3{font:600 15px "Inter Tight",Inter;margin:0 0 6px}
+.note p{margin:0 0 8px}
+.tl{display:grid;gap:7px}
+.tl .ax,.tl .r{display:grid;grid-template-columns:200px minmax(0,1fr) 64px;gap:12px;align-items:center}
+.tl .lab{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl .track{position:relative;height:22px}
+.tl .win{position:absolute;top:-4px;bottom:-4px;background:color-mix(in srgb,var(--coral) 10%,transparent);border-left:1.5px dashed var(--coral);border-right:1.5px dashed var(--coral)}
+.tl .life{position:absolute;top:5px;height:12px;border-radius:6px;background:linear-gradient(90deg,color-mix(in srgb,var(--brand) 35%,transparent),var(--brand))}
+.tl .dot{position:absolute;top:2px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--bg);border:3px solid var(--brand)}
+.tl .r.due .dot{border-color:var(--coral)}
+.tl .yr{font-size:13.5px;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.tl .ticks{position:relative;height:18px;font-size:12.5px;color:var(--muted)}
+.tl .ticks span{position:absolute;transform:translateX(-50%)}
+.tl .ax .lab{font-size:13px;color:var(--muted)}
+.wlab{position:absolute;top:-1px;font-size:12.5px;color:var(--coral);font-weight:600;white-space:nowrap;transform:translateX(-50%)}
+.flag{display:inline-block;font-size:12.5px;font-weight:600;border-radius:999px;padding:1px 9px;white-space:nowrap}
+.flag.est{background:var(--surface);color:var(--muted);border:1px solid var(--line)}
+.flag.miss{background:color-mix(in srgb,#e8a317 18%,transparent);color:light-dark(#8a5a00,#f0c45a)}
+.rk{font:700 22px "Inter Tight",Inter;color:var(--brand)}
+.what b{display:block;font-weight:600}
+.what span{font-size:13.5px;color:var(--muted)}
+.yrs{display:grid;gap:12px}
+.yrs .r{display:grid;grid-template-columns:52px minmax(0,1fr) 150px;gap:14px;align-items:center}
+.yrs .y{font:600 15px "Inter Tight",Inter;font-variant-numeric:tabular-nums}
+.yrs .bar{position:relative;height:26px;background:var(--surface);border-radius:7px}
+.yrs .lo{position:absolute;left:0;top:0;bottom:0;background:var(--brand);border-radius:7px 0 0 7px}
+.yrs .hi{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--brand) 28%,transparent);border-radius:0 7px 7px 0}
+.yrs .v{text-align:right;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.leg{display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px;color:var(--muted);margin-top:14px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.pill{display:inline-flex;align-items:center;justify-content:center;min-width:42px;height:30px;border-radius:8px;font:700 15px "Inter Tight",Inter;font-variant-numeric:tabular-nums}
+.p1{background:var(--soft);color:var(--brand)}.p2{background:color-mix(in srgb,#e8a317 20%,transparent);color:light-dark(#8a5a00,#f0c45a)}.p3{background:color-mix(in srgb,var(--coral) 18%,transparent);color:var(--coral)}
+.us td{background:color-mix(in srgb,var(--soft) 55%,transparent)}
+.us td:first-child{border-radius:8px 0 0 8px;padding-left:10px}
+.open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 28px;padding:0;margin:0;list-style:none}
+.open li{border-top:1px solid var(--line);padding:10px 0;font-size:14.5px}
+.open li b{display:block;font-weight:600}
+.src{columns:2;column-gap:32px;font-size:14px;padding-left:18px;margin:0}
+.src li{margin-bottom:6px;break-inside:avoid}
+a{color:var(--brand)}
+.scroll{overflow-x:auto}
+@media (max-width:900px){.two{grid-template-columns:1fr}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.fig:nth-child(2){border-right:0}.fig:nth-child(3){padding-left:0}.open{grid-template-columns:1fr}.src{columns:1}}
+@media (max-width:600px){.tl .ax,.tl .r{grid-template-columns:110px minmax(0,1fr) 44px;gap:8px}.tl .lab{font-size:12.5px}.yrs .r{grid-template-columns:44px minmax(0,1fr) 112px}.yrs .v{font-size:12.5px}table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--muted);font-size:12.5px}.stack td.n{text-align:start}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band hero">
+  <div class="in">
+    <p class="eyebrow">The Standard at Los Angeles · 3900 S Figueroa St · 1,261 beds, 8 stories, opened 2026</p>
+    <h1 id="headline">Scores 2 out of 10, with no major system due for replacement before 2032</h1>
+    <p class="lede">Its next five years of spending are routine: bed turns, furniture and some flooring. Older buildings nearby face roofs, HVAC and elevators in the same window. Built from public data; open items are flagged below.</p>
+    <div class="figs">
+      <div class="fig"><b id="fScore">2 / 10</b><span>Building score (1 = up to date)</span></div>
+      <div class="fig"><b id="fCap">$1.1M–2.1M</b><span>5-year CapEx range, 2027 to 2031</span></div>
+      <div class="fig"><b id="fBed">$173–341</b><span>Per bed, per year</span></div>
+      <div class="fig"><b>0 of 6</b><span>Major systems due by 2031</span></div>
+    </div>
+    <div class="scale" id="scale" aria-label="Score on a 1 to 10 scale"></div>
+    <div class="scaleL"><span>1 · up to date</span><span>10 · needs major renovation</span></div>
+  </div>
+</section>
+
+<section class="band"><div class="in two">
+  <div>
+    <h2>How the score adds up</h2>
+    <p class="dek">Every building starts at 5. Factors that mean more future spending push it up; factors that mean less push it down. Final scores stay between 1 and 10.</p>
+    <div class="scroll"><table class="stack" id="scoreT"><thead><tr><th>Factor</th><th>Finding</th><th class="n">Adjustment</th></tr></thead><tbody></tbody></table></div>
+    <div class="toggles">
+      <label class="tg"><input type="checkbox" id="tGuard"><span><b>Security guards confirmed</b>Safety becomes 4 of 5, which lowers the score by one more point.</span></label>
+      <label class="tg"><input type="checkbox" id="tFlip"><span><b>Count safety and amenities as upkeep cost</b>Pools, gyms, guards and cameras cost money to run, so more of them could mean more spending.</span></label>
+    </div>
+  </div>
+  <div>
+    <div class="note">
+      <h3>Scoring rules</h3>
+      <div class="scroll"><table id="rules"></table></div>
+    </div>
+    <div class="note" style="margin-top:12px">
+      <h3>For team discussion</h3>
+      <p>Should strong safety and amenities lower the score? For: the owner won't need to spend to add or upgrade them to stay competitive. Against: they cost money to maintain. The second toggle shows the score under the "against" view.</p>
+      <p class="small" style="margin:0">Amenities on the building's website: in-unit washer and dryer, fitness center, rooftop pool, study rooms, gated parking garage, Luxer One lockers, rooftop clubroom and five courtyards.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>No major system wears out inside the five-year window</h2>
+  <p class="dek">Each bar runs from opening (2026) to the end of the system's estimated useful life in HUD's capital needs table. The shaded band is the 2027 to 2031 budget window; nothing lands inside it.</p>
+  <div class="tl" id="tl"></div>
+  <p class="small" style="margin-top:14px">Useful lives are HUD's standard averages for family housing. Student buildings wear interiors faster, so flooring and furniture are pulled earlier in the budget below.</p>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Five biggest expenses, 2027 to 2031</h2>
+  <p class="dek">Ranges, not point guesses. Anything we couldn't confirm is flagged instead of filled in.</p>
+  <div class="scroll"><table class="stack" id="top"><thead><tr><th></th><th>Expense</th><th>When</th><th class="n">5-year range</th><th>Basis</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band"><div class="in two">
+  <div>
+    <h2>Spending lands mostly in 2031</h2>
+    <p class="dek">Low and high estimate by year. The jump in year five is the first flooring cycle.</p>
+    <div class="yrs" id="yrs"></div>
+    <div class="leg"><span><i style="background:var(--brand)"></i>Low estimate</span><span><i style="background:color-mix(in srgb,var(--brand) 28%,transparent)"></i>Up to high estimate</span></div>
+  </div>
+  <div class="note">
+    <h3>What would change this</h3>
+    <p>If bedroom floors are vinyl plank instead of carpet, the flooring line mostly drops out (vinyl's useful life is 15 years) and the range falls to about <b id="noFloor"></b>.</p>
+    <p>Bed turns are often booked as operating cost, not CapEx. Without them the five-year capital range is <b id="noTurns"></b>.</p>
+    <p style="margin:0">New-construction warranties may cover early failures in roofing and equipment. Not yet confirmed.</p>
+  </div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Compared with nearby student buildings</h2>
+  <p class="dek">CapEx pressure = 1 + 9 × (share of six major systems at or past their useful life by 2031). Roof, HVAC, water heaters, fire alarm, elevator controls and elevator machinery. Neighbours are scored from build year only, because their replacement history isn't public yet.</p>
+  <div class="scroll"><table class="stack" id="cmp"><thead><tr><th>Building</th><th class="n">Built</th><th class="n">Systems due</th><th class="n">CapEx pressure</th><th class="n">Building score</th><th>Confidence</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Open items to confirm with management</h2>
+  <p class="dek">These are the gaps. Each one moves a number above.</p>
+  <ul class="open">
+    <li><b>Security guards or patrol</b>Would move safety to 4 of 5 and the score to 1.</li>
+    <li><b>Bedroom flooring type</b>Carpet or vinyl plank decides the biggest swing in the budget.</li>
+    <li><b>HVAC type and count</b>PTAC, split systems or VRF changes replacement cost a lot, even though it falls after 2031.</li>
+    <li><b>Number of elevators</b>Needed to cost the 2036 controls and cab refresh.</li>
+    <li><b>Roof area and membrane</b>Needed for the 2041 roof line; podium decks and the rooftop pool complicate it.</li>
+    <li><b>Pool size and finish, garage deck coating</b>Our pool costs come from residential data and are likely low.</li>
+    <li><b>Furniture package and warranty terms</b>Sets the furniture line and what is covered in the first years.</li>
+    <li><b>Maintenance reviews</b>Too new for a full year of reviews. Recheck in fall 2027.</li>
+  </ul>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Sources</h2>
+  <ol class="src">
+    <li><a href="https://www.hud.gov/sites/documents/eul_for_cna_e_tool.pdf">HUD CNA e-Tool Estimated Useful Life Table</a>: useful lives for every system above.</li>
+    <li><a href="https://www.connectcre.com/stories/landmark-properties-delivers-1261-bed-student-housing-near-usc-campus/">Connect CRE: The Standard delivered</a>: 429 units, 1,261 beds, eight stories.</li>
+    <li><a href="https://www.landmarkproperties.com/landmark-properties-delivers-the-standard-at-los-angeles/">Landmark Properties: delivers The Standard</a></li>
+    <li><a href="https://www.bisnow.com/news/los-angeles/deal-sheet/landmark-properties-usc-student-housing-los-angeles-deal-sheet">Bisnow: Landmark opens The Standard</a></li>
+    <li><a href="https://www.thestandardlosangeles.com/amenities/">The Standard at Los Angeles: Amenities</a></li>
+    <li><a href="https://www.multihousingnews.com/?p=1004020465">Multi-Housing News: student housing turns</a>: about $135 to $165 per bed.</li>
+    <li><a href="https://www.adventuresincre.com/glossary/make-ready-costs/">A.CRE: make-ready costs</a>: about 80% of student units turned each year.</li>
+    <li><a href="https://www.usi.edu/housing/fix-my-home/housing-standard-charges">University of Southern Indiana housing charges</a>: carpet replacement per bedroom.</li>
+    <li><a href="https://housing-dev.usc.edu/printable/room-inventory-damage-sheet/">USC Housing damage sheet</a> and <a href="https://www.owu.edu/files/resources/damage-cost-sheet-2024.pdf">OWU cost sheet</a>: bed frame and mattress costs.</li>
+    <li><a href="https://corehandf.com/blog/how-much-does-it-cost-to-open-a-gym-a-guide-for-fitness-facility-operators">Core Health & Fitness</a>: equipment budget for a studio-size gym.</li>
+    <li><a href="https://absolute-automotive.fixr.com/costs/pool-remodeling">Fixr: pool replacement costs</a>: pump, heater and filter.</li>
+    <li><a href="https://www.apartments.com/university-gateway-los-angeles-ca/xlqd30n">Apartments.com: University Gateway</a>: built 2010, 421 units.</li>
+    <li><a href="https://labusinessjournal.com/?p=170416">LA Business Journal</a> and <a href="https://therealdeal.com/la/2025/05/13/landmark-stockbridge-land-100-million-student-housing-deal">The Real Deal</a>: Icon Plaza and West 27th Place.</li>
+    <li><a href="https://globest.com/2011/04/18/debut-nears-for-161-usc-student-housing-units">GlobeSt</a>: West 27th Place debut in 2011.</li>
+  </ol>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const BEDS=1261,Y0=2026,WIN=[2027,2031],END=2046;
+const money=v=>v>=1e6?'$'+(v/1e6).toFixed(2).replace(/0$/,'')+'M':v>=1e3?'$'+Math.round(v/1e3)+'k':'$'+Math.round(v);
+const range=(a,b)=>{const m=v=>v>=1e6?(v/1e6).toFixed(1):v>=1e3?Math.round(v/1e3):Math.round(v),u=v=>v>=1e6?'M':v>=1e3?'k':'';return u(a)===u(b)?`$${m(a)}–${m(b)}${u(b)}`:`${money(a)}–${money(b)}`};
+
+/* score */
+const F=[
+ {f:'Age',find:'Opened 2026',v:-2},
+ {f:'Major systems',find:'All new',v:0},
+ {f:'Maintenance complaints',find:'Too new for meaningful reviews',v:0},
+ {f:'Safety',find:'3 of 5: controlled entry, cameras, gated parking',v:0,k:'safe'},
+ {f:'Amenities',find:'7 of 7',v:-1,k:'amen'}];
+const RULES=[['Age 0–5 / 6–15 / 16–25 / 26–40 / 40+','−2 / −1 / 0 / +1 / +2'],['Systems: one near end of life / two or more','+1 / +2'],['Systems recently replaced in an older building','−1'],['Complaints: many / one repeated / few / praise','+2 / +1 / 0 / −1'],['Safety features 4–5 / 2–3 / 0–1','−1 / 0 / +1'],['High crime nearby','+1'],['Amenities 5–7 / 3–4 / 0–2','−1 / 0 / +1']];
+$('rules').innerHTML=RULES.map(([a,b])=>`<tr><td style="font-size:14px">${a}</td><td class="n" style="font-size:14px">${b}</td></tr>`).join('');
+const sgn=v=>v>0?'+'+v:v<0?'−'+Math.abs(v):'0',cls=v=>v>0?'pos':v<0?'neg':'z';
+function score(){
+  const guard=$('tGuard').checked,flip=$('tFlip').checked;
+  const rows=F.map(r=>{let v=r.v,find=r.find;if(r.k==='safe'&&guard){v=-1;find='4 of 5: adds guards or patrol'}if(flip&&(r.k==='safe'||r.k==='amen'))v=-v;return{...r,v,find}});
+  const total=Math.max(1,Math.min(10,5+rows.reduce((s,r)=>s+r.v,0)));
+  $('scoreT').tBodies[0].innerHTML=`<tr><td>Starting point</td><td class="muted">Every building</td><td class="n"><span class="adj z">5</span></td></tr>`+rows.map(r=>`<tr><td>${r.f}</td><td>${r.find}</td><td class="n"><span class="adj ${cls(r.v)}">${sgn(r.v)}</span></td></tr>`).join('')+`<tr class="tot"><td>Final score</td><td></td><td class="n"><span class="adj ${total>5?'pos':'neg'}" style="font-size:17px">${total}</span></td></tr>`;
+  $('scale').innerHTML=Array.from({length:10},(_,i)=>`<div class="${i+1===total?'on':''}${i+1===2&&total!==2?' was':''}">${i+1}</div>`).join('');
+  $('fScore').textContent=total+' / 10';
+  $('headline').textContent=`Scores ${total} out of 10, with no major system due for replacement before 2032`;
+}
+$('tGuard').onchange=score;$('tFlip').onchange=score;score();
+
+/* timeline (HUD EUL, family column) */
+const SYS=[['Unit carpet',6],['Exterior paint',8],['Elevator controls and cabs',10],['Appliances, washers, dryers',10],['Pool pumps and equipment',10],['Fitness equipment',10],['Water heaters',12],['Roof membrane (TPO)',15],['HVAC condensers or PTAC',15],['Fire alarm panel',15],['Exterior sealants',15],['Elevator machinery',20]];
+const X=y=>((y-Y0)/(END-Y0)*100);
+let tl=`<div class="ax"><span class="lab">System</span><div class="ticks">${[2026,2031,2036,2041,2046].map(y=>`<span style="left:${X(y)}%">${y}</span>`).join('')}</div><span class="yr">Due</span></div>`;
+tl+=SYS.map(([n,e],i)=>{const due=Y0+e,inWin=due<=WIN[1];return`<div class="r${inWin?' due':''}"><span class="lab" title="${n}">${n}</span><div class="track"><div class="win" style="left:${X(WIN[0])}%;width:${X(WIN[1]+1)-X(WIN[0])}%"></div><div class="life" style="left:0;width:${X(due)}%"></div><div class="dot" style="left:${X(due)}%"></div></div><span class="yr">${due}</span></div>`}).join('');
+$('tl').innerHTML=tl;$('tl').style.paddingTop='18px';
+
+/* top five, 2027-2031 */
+const TOP=[
+ {n:'Bed turns',d:'Paint touch-up, cleaning and repairs each summer',when:'Every year',lo:BEDS*.8*135*5,hi:BEDS*1*165*5,basis:'$135–165 per bed; 80–100% of beds turn yearly',f:'est',ft:'Often opex'},
+ {n:'Bedroom flooring',d:'First replacement cycle if bedrooms are carpeted',when:'2031',lo:BEDS*.25*940.73,hi:BEDS*.5*1296.31,basis:'Carpet life 6 years; 25–50% replaced early at $941–1,296 per bedroom',f:'miss',ft:'Flooring type unconfirmed'},
+ {n:'Furniture and mattresses',d:'Partial replacement in fully furnished units',when:'2029–2031',lo:BEDS*.15*438,hi:BEDS*.3*588,basis:'15–30% of beds; bed frame $250–400 plus mattress $188',f:'miss',ft:'Package specs unknown'},
+ {n:'Fitness equipment',d:'Partial cardio refresh ahead of the 10-year life',when:'2030',lo:25000,hi:60000,basis:'Equipment budget for a studio-size gym',f:'est',ft:'Judgment on timing'},
+ {n:'Pool pumps, heater, filters',d:'Rooftop pool mechanical parts',when:'2031',lo:2*700+2525+250,hi:2*1300+5550+1500,basis:'Two pumps, one heater, filters at replacement prices',f:'miss',ft:'Pool size unknown, likely low'}];
+const tot=TOP.reduce((s,t)=>[s[0]+t.lo,s[1]+t.hi],[0,0]);
+$('top').tBodies[0].innerHTML=TOP.map((t,i)=>`<tr><td><span class="rk">${i+1}</span></td><td class="what"><b>${t.n}</b><span>${t.d}</span></td><td style="white-space:nowrap">${t.when}</td><td class="n"><b>${range(t.lo,t.hi)}</b></td><td><span class="small">${t.basis}</span><br><span class="flag ${t.f}">${t.ft}</span></td></tr>`).join('')+`<tr class="tot"><td></td><td>Five-year total</td><td>2027–2031</td><td class="n">${range(tot[0],tot[1])}</td><td class="small">${'$'+Math.round(tot[0]/BEDS/5)}–${Math.round(tot[1]/BEDS/5)} per bed per year</td></tr>`;
+$('fCap').textContent=range(tot[0],tot[1]);$('fBed').textContent='$'+Math.round(tot[0]/BEDS/5)+'–'+Math.round(tot[1]/BEDS/5);
+$('noFloor').textContent=range(tot[0]-TOP[1].lo,tot[1]-TOP[1].hi);$('noTurns').textContent=range(tot[0]-TOP[0].lo,tot[1]-TOP[0].hi);
+
+/* by year */
+const by={};for(let y=WIN[0];y<=WIN[1];y++)by[y]=[0,0];
+const put=(y,lo,hi)=>{by[y][0]+=lo;by[y][1]+=hi};
+for(let y=2027;y<=2031;y++)put(y,TOP[0].lo/5,TOP[0].hi/5);
+put(2031,TOP[1].lo,TOP[1].hi);[2029,2030,2031].forEach(y=>put(y,TOP[2].lo/3,TOP[2].hi/3));put(2030,TOP[3].lo,TOP[3].hi);put(2031,TOP[4].lo,TOP[4].hi);
+const mx=Math.max(...Object.values(by).map(v=>v[1]));
+$('yrs').innerHTML=Object.entries(by).map(([y,[lo,hi]])=>`<div class="r"><span class="y">${y}</span><div class="bar" role="img" aria-label="${y}: ${range(lo,hi)}"><div class="lo" style="width:${lo/mx*100}%"></div><div class="hi" style="left:${lo/mx*100}%;width:${(hi-lo)/mx*100}%"></div></div><span class="v">${range(lo,hi)}</span></div>`).join('');
+
+/* comparison */
+const MAJ=[15,15,12,15,10,20];
+const due=b=>MAJ.filter(e=>b+e<=WIN[1]).length;
+const ageAdj=a=>a<=5?-2:a<=15?-1:a<=25?0:a<=40?1:2;
+const B=[{n:'The Standard',b:2026,us:1,sc:2,c:'Public data, open items listed'},{n:'University Gateway',b:2010,c:'Build year only'},{n:'West 27th Place',b:2011,note:'Sources list 2010 or 2011',c:'Build year only'},{n:'Icon Plaza',b:2012,c:'Build year only'}];
+$('cmp').tBodies[0].innerHTML=B.map(x=>{const d=due(x.b),p=Math.round(1+9*d/6),sysAdj=d>=2?2:d===1?1:0,s=x.sc||Math.max(1,Math.min(10,5+ageAdj(2026-x.b)+sysAdj)),pc=p<=3?'p1':p<=6?'p2':'p3',sc=s<=3?'p1':s<=6?'p2':'p3';
+ return`<tr class="${x.us?'us':''}"><td><b>${x.n}</b>${x.note?`<br><span class="small">${x.note}</span>`:''}</td><td class="n">${x.b}</td><td class="n">${d} of 6</td><td class="n"><span class="pill ${pc}">${p}</span></td><td class="n"><span class="pill ${sc}">${s}</span>${x.us?'':'<span class="small"> prov.</span>'}</td><td><span class="flag ${x.us?'est':'miss'}">${x.c}</span></td></tr>`}).join('');
+}
+</script>
+</body>
+</html>

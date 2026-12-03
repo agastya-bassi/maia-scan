@@ -1,0 +1,1791 @@
+<title>Glasshouse Scan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a sticky 3D stage on a survey-grid ground beside a stack of result cards; one column on phones. The stage also hosts the tap-to-measure overlay. */
+:root {
+  --bg: #f3f5f2;
+  --surface: #ffffff;
+  --surface2: #e9eee9;
+  --fg: #0f1f1b;
+  --muted: #5b6b66;
+  --line: #dde3df;
+  --accent: #0b6b57;
+  --accent-fg: #ffffff;
+  --stage: #e7ede8;
+  --grid: rgba(0, 70, 60, 0.07);
+  --bad: #e0533d;
+  --warn: #c47f00;
+  --minor: #3f7f8c;
+  --on-sev: #ffffff;
+  --display: 'Inter Tight', Inter, 'Segoe UI', sans-serif;
+  --sans: Inter, 'Segoe UI', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c1412;
+    --surface: #121d1a;
+    --surface2: #1b2925;
+    --fg: #e7efeb;
+    --muted: #93a39d;
+    --line: #22302c;
+    --accent: #8fd3b0;
+    --accent-fg: #0c1412;
+    --stage: #0f1a17;
+    --grid: rgba(143, 211, 176, 0.07);
+    --bad: #ff8a73;
+    --warn: #f0b95a;
+    --minor: #8fc0c9;
+    --on-sev: #0c1412;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c1412;
+  --surface: #121d1a;
+  --surface2: #1b2925;
+  --fg: #e7efeb;
+  --muted: #93a39d;
+  --line: #22302c;
+  --accent: #8fd3b0;
+  --accent-fg: #0c1412;
+  --stage: #0f1a17;
+  --grid: rgba(143, 211, 176, 0.07);
+  --bad: #ff8a73;
+  --warn: #f0b95a;
+  --minor: #8fc0c9;
+  --on-sev: #0c1412;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.5 var(--sans);
+  padding-block: 22px 40px;
+  -webkit-font-smoothing: antialiased;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1240px; margin: 0 auto; }
+button, input { font: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.kicker { font: 500 13px var(--sans); color: var(--muted); }
+h1 { font: 700 clamp(24px, 4vw, 34px)/1.05 var(--display); letter-spacing: -0.02em; margin: 6px 0 10px; text-wrap: balance; }
+.pill { font: 500 12px var(--mono); border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 11px; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; }
+.pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: block; flex: none; }
+
+.layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 880px) {
+  .layout { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  .left { position: sticky; top: 16px; }
+  .stage { aspect-ratio: 4 / 3.5; }
+}
+
+.stage {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background-color: var(--stage);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.04), 0 10px 30px -18px rgba(0,70,60,.35);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+.stage.scanning { border-color: var(--accent); }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#gl:active { cursor: grabbing; }
+[hidden] { display: none !important; }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: var(--muted); font-size: 14px; pointer-events: none; }
+.empty p { margin: 0; max-width: 30ch; }
+.hud { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; justify-content: space-between; gap: 8px; font: 12px var(--mono); color: var(--muted); pointer-events: none; flex-wrap: wrap; }
+#pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.pin {
+  position: absolute; left: 0; top: 0; width: 30px; height: 30px; margin: -15px 0 0 -15px;
+  border-radius: 50%; border: 2px solid var(--surface); color: var(--on-sev);
+  font: 600 13px var(--mono); display: grid; place-items: center; cursor: pointer; padding: 0;
+  pointer-events: auto; will-change: transform;
+}
+.pin[hidden] { display: none; }
+.pin.bad, .num.bad { background: var(--bad); }
+.pin.warn, .num.warn { background: var(--warn); }
+.pin.minor, .num.minor { background: var(--minor); }
+.pin.on { box-shadow: 0 0 0 4px var(--accent); }
+.pin.on::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; animation: pinPulse 1.7s ease-out infinite; pointer-events: none; }
+@keyframes pinPulse { 0% { transform: scale(0.65); opacity: 0.85; } 100% { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pin.on::after { animation: none; } }
+
+.controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+.primary { background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 10px; padding: 11px 18px; min-height: 44px; font-weight: 600; font-size: 14px; cursor: pointer; }
+.primary[disabled] { opacity: 0.5; cursor: default; }
+.secondary { background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 15px; min-height: 44px; font-weight: 500; font-size: 14px; cursor: pointer; }
+.secondary[disabled] { opacity: 0.5; cursor: default; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.seg button { background: transparent; color: var(--muted); border: 0; padding: 9px 14px; font-weight: 500; font-size: 13px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.secondary[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.stage.measuring #gl { cursor: crosshair; }
+#mlabels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.mlabel { position: absolute; left: 0; top: 0; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--accent); background: var(--surface); color: var(--fg); font: 600 12px var(--mono); white-space: nowrap; font-variant-numeric: tabular-nums; will-change: transform; }
+.minetitle { margin: 18px 0 6px; }
+.check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--muted); margin: 0 0 12px; cursor: pointer; }
+.check input { width: 16px; height: 16px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+
+.stack { display: grid; gap: 12px; min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; box-shadow: 0 1px 2px rgba(15,31,27,.04); min-width: 0; transition: opacity 0.3s; }
+.card.pending { opacity: 0.45; }
+h2 { font: 600 15px/1.2 var(--display); color: var(--fg); margin: 0 0 12px; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+.card-head h2 { margin: 0; }
+.hint { font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+
+.slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+.slot { position: relative; aspect-ratio: 4 / 3; border: 1px dashed var(--line); border-radius: 8px; background: var(--surface2); display: grid; place-items: center; text-align: center; cursor: pointer; overflow: hidden; color: var(--muted); font-size: 13px; padding: 8px; }
+.slot:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.slot.has { border-style: solid; }
+.slot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.slot .t { display: grid; gap: 2px; }
+.slot .t b { color: var(--fg); font-weight: 600; }
+.slot .lab { position: absolute; left: 6px; bottom: 6px; background: var(--surface); color: var(--fg); border-radius: 4px; padding: 2px 7px; font: 500 11px var(--mono); }
+.vh { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.row .hint { margin: 0; }
+.dims { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.field label { display: block; font: 500 12.5px var(--sans); color: var(--muted); margin-bottom: 4px; }
+.field input { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); font: 500 14px var(--mono); }
+.status { font-size: 13px; color: var(--muted); margin: 10px 0 0; min-height: 1.5em; }
+label.secondary { display: inline-block; }
+.detect { border-top: 1px solid var(--line); padding-top: 12px; margin-bottom: 12px; }
+.detect .row { margin-bottom: 6px; }
+.detect .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.bar { height: 6px; border-radius: 3px; background: var(--surface2); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+.steps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.steps li { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+.steps li::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--line); flex: none; }
+.steps li.active { color: var(--fg); }
+.steps li.active::before { border-color: var(--accent); }
+.steps li.done { color: var(--fg); }
+.steps li.done::before { background: var(--accent); border-color: var(--accent); }
+.readout { font: 12px var(--mono); color: var(--muted); margin-top: 12px; }
+
+.score { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+.score b { font: 700 56px/1 var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.score span { color: var(--muted); }
+.subs { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 12px; align-items: center; font-size: 13px; }
+.subs em { font: normal 12px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 400; color: var(--muted); padding: 7px 0; border-top: 1px solid var(--line); }
+td { text-align: right; font: 500 14px var(--mono); padding: 7px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+tr:first-child th, tr:first-child td { border-top: 0; }
+.measnote { font-size: 13px; color: var(--muted); margin: 12px 0 0; }
+
+.flags { list-style: none; margin: 0; padding: 0; }
+.flags li { border-top: 1px solid var(--line); }
+.flags li:first-child { border-top: 0; }
+.flags li.none { color: var(--muted); font-size: 14px; padding: 4px 0; }
+.flag { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: start; width: 100%; text-align: left; background: none; border: 0; padding: 12px 0; color: inherit; cursor: pointer; }
+.num { width: 30px; height: 30px; border-radius: 50%; color: var(--on-sev); font: 600 13px var(--mono); display: grid; place-items: center; }
+.flag b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.flag p { margin: 4px 0 0; color: var(--muted); font-size: 14px; display: none; overflow-wrap: anywhere; }
+.flag[aria-expanded="true"] p { display: block; }
+.tag { font: 500 12px var(--sans); color: var(--muted); white-space: nowrap; padding-top: 6px; }
+
+.listing { margin: 0 0 12px; font-size: 14px; overflow-wrap: anywhere; }
+.note { font-size: 13px; color: var(--muted); margin: 16px 0 0; max-width: 65ch; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="kicker">The Standard at Los Angeles</div>
+      <h1 id="title">Unit 4B living room</h1>
+      <div class="pill"><i></i><span id="pillT">Living room scan</span></div>
+    </div>
+    <div class="seg" role="group" aria-label="Room source">
+      <button type="button" id="sSample" aria-pressed="true">Sample room</button>
+      <button type="button" id="sCustom" aria-pressed="false">Your room</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="left">
+      <div class="stage" id="view">
+        <canvas id="gl" aria-label="3D model of the room. Drag to rotate, pinch or scroll to zoom."></canvas>
+        <div id="pins"></div>
+        <div id="mlabels"></div>
+        <div class="empty" id="empty" hidden><p>No model yet. Add wall photos, check the sizes, then build.</p></div>
+        <div class="hud"><span id="hudL">Drag to rotate</span><span id="hudR">Pinch to zoom</span></div>
+      </div>
+      <div class="controls">
+        <button class="primary" id="replay" type="button">Replay scan</button>
+        <button class="secondary" id="tourBtn" type="button" disabled>Play tour</button>
+        <div class="seg" role="group" aria-label="View mode">
+          <button type="button" id="mModel" aria-pressed="true">Model</button>
+          <button type="button" id="mPts" aria-pressed="false">Points</button>
+        </div>
+        <button class="secondary" id="measBtn" type="button" aria-pressed="false">Measure</button>
+        <button class="secondary" id="measClear" type="button" hidden>Clear lines</button>
+        <p class="hint" id="measHelp" hidden style="margin:0;flex-basis:100%">Tap two points on a wall or the floor. Distances are straight lines scaled from the room size, so they are only as accurate as those sizes. Drag to rotate as usual.</p>
+      </div>
+    </div>
+
+    <div class="stack">
+      <section class="card" id="cCap" hidden>
+        <h2>Your room</h2>
+        <p class="hint">Stand near the middle of the room. Hold your phone sideways and photograph each wall straight on. Start with any wall, then turn right for each next one.</p>
+        <div class="slots" id="slots"></div>
+        <div class="row">
+          <span class="hint" id="phCount">0 of 4 photos</span>
+          <button class="secondary" id="clearPh" type="button">Clear photos</button>
+        </div>
+        <div class="dims">
+          <div class="field"><label for="dL" id="dLl">Walls 1, 3</label><input id="dL" type="number" inputmode="decimal" step="0.1" min="1"></div>
+          <div class="field"><label for="dW" id="dWl">Walls 2, 4</label><input id="dW" type="number" inputmode="decimal" step="0.1" min="1"></div>
+          <div class="field"><label for="dH" id="dHl">Ceiling</label><input id="dH" type="number" inputmode="decimal" step="0.1" min="1"></div>
+        </div>
+        <div class="detect">
+          <div class="row">
+            <span class="hint" id="detCount">No crack detector file loaded</span>
+            <span class="btns">
+              <label class="secondary" for="detFile">Load detector file</label>
+              <input id="detFile" type="file" accept=".json,application/json" class="vh">
+              <button class="secondary" id="detClear" type="button" hidden>Remove</button>
+            </span>
+          </div>
+          <p class="hint" style="margin:0">Optional. Run the crack model on the same four wall photos in the same order, then load the file the notebook exports. Each detection becomes a pin on its wall.</p>
+        </div>
+        <p class="hint" id="aiNote"></p>
+        <label class="check" id="fitRow" hidden><input type="checkbox" id="fitWalls" checked><span>Trim each photo to its wall, using Claude's estimate of where the wall sits in the photo</span></label>
+        <div class="controls" style="margin-top:0">
+          <button class="primary" id="build" type="button">Build 3D model</button>
+          <button class="secondary" id="stop" type="button" hidden>Stop</button>
+        </div>
+        <p class="status" id="capStatus" role="status"></p>
+      </section>
+
+      <section class="card" id="cScan">
+        <div class="card-head"><h2>Scan</h2><span class="readout" id="pct" style="margin:0">100%</span></div>
+        <div class="bar"><i id="barFill" style="width:100%"></i></div>
+        <ul class="steps" id="steps">
+          <li></li><li></li><li></li><li></li>
+        </ul>
+        <div class="readout" id="readout"></div>
+      </section>
+
+      <section class="card" id="cScore">
+        <h2>Condition</h2>
+        <div class="score"><b id="scoreNum">82</b><span id="scoreLbl">out of 100, good</span></div>
+        <div class="subs" id="subs"></div>
+      </section>
+
+      <section class="card" id="cMeas">
+        <div class="card-head">
+          <h2>Measurements</h2>
+          <div class="seg" role="group" aria-label="Units">
+            <button type="button" id="uFt" aria-pressed="true">ft</button>
+            <button type="button" id="uM" aria-pressed="false">m</button>
+          </div>
+        </div>
+        <table><tbody id="meas"></tbody></table>
+        <p class="measnote" id="measNote" hidden></p>
+        <div id="mineWrap" hidden>
+          <h2 class="minetitle">Your measurements</h2>
+          <table><tbody id="mine"></tbody></table>
+        </div>
+      </section>
+
+      <section class="card" id="cFlags">
+        <h2>Flagged by the scan</h2>
+        <ul class="flags" id="flags"></ul>
+      </section>
+
+      <section class="card" id="cList">
+        <h2>Listing summary</h2>
+        <p class="listing" id="listing"></p>
+        <button class="secondary" id="copy" type="button">Copy text</button>
+      </section>
+    </div>
+  </div>
+
+  <p class="note">In Your room, the 3D model uses your photos on the walls and the sizes in the form. When Claude can read photos here, it estimates the sizes and flags visible defects, and those estimates can be off by 10% or more, so check them with a tape measure. Crack pins come from a results file exported by the crack detector notebook, and that detector can mistake seams and shadows for cracks. Tape-measure style distances from the Measure tool are scaled from the room sizes. A phone with LiDAR can later replace the estimate with measured depth.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const FT = 3.28084;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const ease = (t) => t * t * (3 - 2 * t);
+  const num = (v, d) => { const x = Number(v); return Number.isFinite(x) ? x : d; };
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+  const SL = 4.2, SW = 3.6, SH = 2.6;
+
+  /* ---------- room specs ---------- */
+  const SAMPLE_FLAGS = [
+    { id: 1, title: 'Water stain at ceiling edge', sev: 'warn', label: 'Watch', wall: 'x+', pos: [SL / 2 - 0.02, 2.35, -0.9],
+      text: 'Brown discoloration about 40 cm wide under the roofline. Check the window head and the roof above for a leak.' },
+    { id: 2, title: 'Crack above the door', sev: 'minor', label: 'Minor', wall: 'z-', pos: [-0.9, 2.25, -SW / 2 + 0.02],
+      text: 'Diagonal hairline crack about 25 cm long. Looks like settling and is likely cosmetic. Keep an eye on it.' },
+    { id: 3, title: 'Outlet cover missing', sev: 'bad', label: 'Fix first', wall: 'x-', pos: [-SL / 2 + 0.02, 0.35, 0.7],
+      text: 'Exposed wiring box low on the west wall. Cover it before the first showing.' },
+    { id: 4, title: 'Worn floor finish', sev: 'minor', label: 'Minor', wall: 'floor', pos: [-0.9, 0.03, -0.5],
+      text: 'Dulled finish and scuffing along the walkway, roughly 1.5 m² (16 sq ft).' }
+  ];
+  const SAMPLE_STEPS = ['Capture depth frames', 'Align and fuse frames', 'Build room mesh', 'Check surfaces for defects'];
+  const CUSTOM_STEPS = ['Read wall photos', 'Estimate size and features', 'Build 3D model', 'Check surfaces for defects'];
+
+  const sampleSpec = {
+    kind: 'sample', name: 'Unit 4B living room', pill: 'Living room scan',
+    L: SL, W: SW, H: SH, flags: SAMPLE_FLAGS, steps: SAMPLE_STEPS, scanMs: 8500, note: '',
+    subs: [['Structure', 88], ['Surfaces', 76], ['Safety', 70], ['Daylight', 94]], score: 82,
+    rows: () => [['Length', fmtLen(SL)], ['Width', fmtLen(SW)], ['Ceiling height', fmtLen(SH)], ['Floor area', fmtArea(SL * SW)],
+      ['Window', fmtPair(1.2, 1.1)], ['Door', fmtPair(0.9, 2.0)]],
+    listing: () => 'Living room of about ' + fmtArea(SL * SW) + ' (' + (SL * SW).toFixed(1) + ' m²) with ' + fmtLen(SH) +
+      ' ceilings, one large window and a single door. Hardwood-style floor with light wear in the walkway. ' +
+      'The scan flagged four items for review: a water stain at the ceiling edge, a missing outlet cover, a hairline crack above the door and worn floor finish.'
+  };
+
+  /* ---------- state ---------- */
+  let src = 'sample', units = 'ft', mode = 'model';
+  let spec = sampleSpec, FLAGS = sampleSpec.flags, dim = { L: SL, W: SW, H: SH };
+  const custom = { photos: [null, null, null, null], L: 4.2, W: 3.6, H: 2.6, floor: '#a98963', fit: true, built: false, spec: null, est: null, det: null, detName: '' };
+  let shown = 4, selected = 1, scanning = false, scanStart = 0, scanMs = 8500, lastStep = -2, busy = false;
+  let sampleFn = null, canAI = false, ctl = null;
+
+  if (typeof THREE === 'undefined') {
+    $('hudL').textContent = '3D library failed to load';
+    return;
+  }
+
+  /* ---------- scene ---------- */
+  const view = $('view'), canvas = $('gl');
+  const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 80);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.55);
+  sun.position.set(3, 6, 4);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -4; sun.shadow.camera.right = 4; sun.shadow.camera.top = 4; sun.shadow.camera.bottom = -4;
+  sun.shadow.camera.near = 1; sun.shadow.camera.far = 16;
+  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
+  scene.add(sun);
+
+  const room = new THREE.Group();
+  scene.add(room);
+  const mats = [];
+  function mat(color, side, emissive) {
+    const m = new THREE.MeshLambertMaterial({ color: color, transparent: true, opacity: 1, side: side || THREE.FrontSide });
+    if (emissive) m.emissive = new THREE.Color(emissive);
+    mats.push(m);
+    return m;
+  }
+  function box(w, h, d, x, y, z, color, parent, emissive) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, THREE.FrontSide, emissive));
+    mesh.position.set(x, y, z);
+    mesh.castShadow = mesh.receiveShadow = true;
+    (parent || room).add(mesh);
+    return mesh;
+  }
+  function part(geo, color, x, y, z, parent, emissive) {
+    const mesh = new THREE.Mesh(geo, mat(color, THREE.FrontSide, emissive));
+    mesh.position.set(x, y, z);
+    mesh.castShadow = mesh.receiveShadow = true;
+    (parent || room).add(mesh);
+    return mesh;
+  }
+  const cyl = (rt, rb, h, x, y, z, color, parent, emissive) => part(new THREE.CylinderGeometry(rt, rb, h, 16), color, x, y, z, parent, emissive);
+  const ball = (r, x, y, z, color, parent) => part(new THREE.SphereGeometry(r, 14, 10), color, x, y, z, parent);
+  function texMat(canvas, w, h) {
+    const t = new THREE.CanvasTexture(canvas);
+    t.anisotropy = 4;
+    const m = mat(0xffffff, THREE.FrontSide);
+    m.map = t;
+    return m;
+  }
+
+  const shellGeo = new THREE.BoxGeometry(SL, SH, SW);
+  shellGeo.translate(0, SH / 2, 0);
+  const B = THREE.BackSide;
+  const shell = new THREE.Mesh(shellGeo, [mat(0xd9d3c7, B), mat(0xd2ccbf, B), mat(0xece9e2, B), mat(0xa98963, B), mat(0xd6d0c4, B), mat(0xdcd6ca, B)]);
+  shell.receiveShadow = true;
+  room.add(shell);
+  const edgeMat = new THREE.LineBasicMaterial({ color: 0x14202e, transparent: true, opacity: 1 });
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(shellGeo), edgeMat);
+  scene.add(edges);
+  const mDotMat = new THREE.MeshBasicMaterial({ color: 0x2455d9, depthTest: false, transparent: true });
+  const mDotGeo = new THREE.SphereGeometry(1, 14, 10);
+  const mBarGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
+  const sweep = new THREE.Group();
+  const sweepFill = new THREE.Mesh(new THREE.PlaneGeometry(SL, SW), new THREE.MeshBasicMaterial({ color: 0x2455d9, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+  sweepFill.rotation.x = -Math.PI / 2;
+  const sweepLine = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-SL / 2, 0, -SW / 2), new THREE.Vector3(SL / 2, 0, -SW / 2), new THREE.Vector3(SL / 2, 0, SW / 2), new THREE.Vector3(-SL / 2, 0, SW / 2)]), new THREE.LineBasicMaterial({ color: 0x2455d9, transparent: true, opacity: 0.95 }));
+  sweep.add(sweepFill, sweepLine);
+  sweep.visible = false;
+  scene.add(sweep);
+
+  const culls = [];
+  function cullGroup(test) { const g = new THREE.Group(); room.add(g); culls.push({ g: g, test: test }); return g; }
+
+  const gWin = cullGroup((c) => c.x < SL / 2);
+  box(0.05, 1.2, 1.3, SL / 2 - 0.025, 1.55, 0.6, 0xf3f1ec, gWin);
+  box(0.06, 1.1, 1.2, SL / 2 - 0.04, 1.55, 0.6, 0xbfdcf5, gWin, 0x6fa8d6);
+  const stain = new THREE.Mesh(new THREE.CircleGeometry(0.25, 24), mat(0x7a5a2c, THREE.DoubleSide));
+  stain.rotation.y = -Math.PI / 2;
+  stain.position.set(SL / 2 - 0.006, 2.3, -0.9);
+  gWin.add(stain);
+
+  const gDoor = cullGroup((c) => c.z > -SW / 2);
+  box(0.9, 2.0, 0.06, -0.9, 1.0, -SW / 2 + 0.03, 0x7a5a3c, gDoor);
+  box(0.06, 0.06, 0.06, -0.58, 1.0, -SW / 2 + 0.08, 0xcfc39a, gDoor);
+  const crack = box(0.3, 0.012, 0.01, -0.9, 2.25, -SW / 2 + 0.006, 0x3a2f28, gDoor);
+  crack.rotation.z = 0.35;
+
+  const gOutlet = cullGroup((c) => c.x > -SL / 2);
+  box(0.04, 0.12, 0.08, -SL / 2 + 0.02, 0.35, 0.7, 0x2b2b2b, gOutlet);
+
+  /* ---------- sample room dressing ---------- */
+  function paintCanvas(hex, tw, th, i) {
+    const c = document.createElement('canvas'); c.width = tw; c.height = th;
+    const g = c.getContext('2d');
+    g.fillStyle = hex; g.fillRect(0, 0, tw, th);
+    for (let k = 0; k < 2600; k++) {
+      g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.03)';
+      g.fillRect(Math.random() * tw, Math.random() * th, 2 + Math.random() * 3, 2 + Math.random() * 3);
+    }
+    const lg = g.createLinearGradient(0, 0, 0, th);
+    lg.addColorStop(0, 'rgba(255,255,255,0.10)'); lg.addColorStop(0.6, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(0,0,0,0.06)');
+    g.fillStyle = lg; g.fillRect(0, 0, tw, th);
+    if (i >= 0) {
+      shadeWall(g, tw, th, i);
+      const bh = th * 0.055;
+      g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(0, th - bh, tw, bh);
+      g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, th - bh - 2, tw, 2);
+      g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, th - bh, tw, bh * 0.25);
+    } else {
+      const e = g.createRadialGradient(tw / 2, th / 2, th * 0.15, tw / 2, th / 2, tw * 0.62);
+      e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(1, 'rgba(0,0,0,0.22)');
+      g.fillStyle = e; g.fillRect(0, 0, tw, th);
+    }
+    return c;
+  }
+  (function skinShell() {
+    // geometry order: +x (east), -x (west), +y ceiling, -y floor, +z (south), -z (north)
+    const jobs = [[0, '#d9d3c7', 1, SL * 0 + SW, SH], [1, '#d2ccbf', 3, SW, SH], [2, '#ece9e2', -1, SL, SW], [4, '#d6d0c4', 2, SL, SH], [5, '#dcd6ca', 0, SL, SH]];
+    jobs.forEach((j) => {
+      const m = shell.material[j[0]], cv = paintCanvas(j[1], 1024, Math.round(1024 * j[4] / j[3]), j[2]);
+      m.map = new THREE.CanvasTexture(cv); m.map.anisotropy = 4; m.color.set(0xffffff);
+    });
+    const fm = shell.material[3];
+    fm.map = new THREE.CanvasTexture(floorCanvas(SL, SW, '#a98963')); fm.map.anisotropy = 8; fm.color.set(0xe8e2d8);
+  })();
+
+  const gSouth = cullGroup((c) => c.z < SW / 2);
+
+  // rug with a woven border
+  (function () {
+    const c = document.createElement('canvas'); c.width = 768; c.height = 512;
+    const g = c.getContext('2d');
+    g.fillStyle = '#5e7a8c'; g.fillRect(0, 0, 768, 512);
+    g.strokeStyle = '#d8d0bf'; g.lineWidth = 10; g.strokeRect(22, 22, 724, 468);
+    g.strokeStyle = '#3e5666'; g.lineWidth = 4; g.strokeRect(44, 44, 680, 424);
+    g.fillStyle = 'rgba(255,255,255,0.12)';
+    for (let x = 0; x < 6; x++) for (let y = 0; y < 4; y++) { g.save(); g.translate(120 + x * 105, 100 + y * 100); g.rotate(Math.PI / 4); g.fillRect(-18, -18, 36, 36); g.restore(); }
+    for (let k = 0; k < 5000; k++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)'; g.fillRect(Math.random() * 768, Math.random() * 512, 1, 3); }
+    const rug = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.02, 1.6), [mat(0x4a6272), mat(0x4a6272), texMat(c), mat(0x4a6272), mat(0x4a6272), mat(0x4a6272)]);
+    rug.position.set(0.4, 0.011, 0.5); rug.receiveShadow = true; room.add(rug);
+  })();
+
+  // sofa
+  const SX = 0.4, SZ = SW / 2 - 0.55, FAB = 0x6b7f6a, FAB2 = 0x768a74;
+  box(1.9, 0.26, 0.85, SX, 0.22, SZ, 0x56685a);
+  box(0.12, 0.2, 0.12, SX - 0.85, 0.1, SZ - 0.34, 0x2b2420); box(0.12, 0.2, 0.12, SX + 0.85, 0.1, SZ - 0.34, 0x2b2420);
+  box(0.12, 0.2, 0.12, SX - 0.85, 0.1, SZ + 0.34, 0x2b2420); box(0.12, 0.2, 0.12, SX + 0.85, 0.1, SZ + 0.34, 0x2b2420);
+  box(0.8, 0.14, 0.7, SX - 0.4, 0.42, SZ - 0.05, FAB2); box(0.8, 0.14, 0.7, SX + 0.4, 0.42, SZ - 0.05, FAB2);
+  box(1.9, 0.5, 0.2, SX, 0.6, SZ + 0.33, FAB);
+  box(0.17, 0.36, 0.85, SX - 0.865, 0.5, SZ, FAB); box(0.17, 0.36, 0.85, SX + 0.865, 0.5, SZ, FAB);
+  [[-0.5, 0xc9a45a, 0.1], [0.55, 0xa8553f, -0.15], [0.3, 0xd8d0bf, 0.2]].forEach((p, k) => {
+    const pil = box(0.36, 0.34, 0.1, SX + p[0], 0.64, SZ + 0.14, p[1]); pil.rotation.z = p[2]; pil.rotation.x = -0.18;
+  });
+
+  // coffee table, book and mug
+  const CX = 0.4, CZ = 0.25;
+  box(1.0, 0.05, 0.55, CX, 0.4, CZ, 0x6b4f38);
+  [[-0.44, -0.22], [0.44, -0.22], [-0.44, 0.22], [0.44, 0.22]].forEach((l) => box(0.05, 0.38, 0.05, CX + l[0], 0.19, CZ + l[1], 0x3a2b20));
+  box(0.9, 0.025, 0.45, CX, 0.16, CZ, 0x4a3828);
+  box(0.28, 0.035, 0.2, CX - 0.2, 0.4325 + 0.0, CZ + 0.05, 0xb5503c).rotation.y = 0.3;
+  box(0.24, 0.03, 0.17, CX - 0.2, 0.465, CZ + 0.05, 0xe9e2d2).rotation.y = 0.3;
+  cyl(0.04, 0.035, 0.09, CX + 0.25, 0.47, CZ - 0.05, 0xf1ede4);
+
+  // TV console on the north wall, with the TV on top
+  const gTV = gDoor;
+  box(1.3, 0.42, 0.4, 0.95, 0.21, -SW / 2 + 0.22, 0x5a4332, gTV);
+  box(1.26, 0.015, 0.01, 0.95, 0.3, -SW / 2 + 0.425, 0x30241b, gTV);
+  box(0.08, 0.02, 0.2, 0.95, 0.43, -SW / 2 + 0.22, 0x1b1d22, gTV);
+  box(1.15, 0.66, 0.05, 0.95, 0.78, -SW / 2 + 0.2, 0x14171c, gTV);
+  (function () {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 288;
+    const g = c.getContext('2d');
+    const lg = g.createLinearGradient(0, 0, 512, 288);
+    lg.addColorStop(0, '#1d3b66'); lg.addColorStop(0.55, '#2d6aa8'); lg.addColorStop(1, '#e0a66a');
+    g.fillStyle = lg; g.fillRect(0, 0, 512, 288);
+    g.fillStyle = 'rgba(8,14,24,0.75)'; g.beginPath(); g.moveTo(0, 288); g.lineTo(0, 200); g.lineTo(150, 150); g.lineTo(300, 205); g.lineTo(420, 140); g.lineTo(512, 190); g.lineTo(512, 288); g.fill();
+    const t = new THREE.CanvasTexture(c);
+    const m = new THREE.MeshBasicMaterial({ map: t, transparent: true });
+    mats.push(m);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.09, 0.6), m);
+    scr.position.set(0.95, 0.78, -SW / 2 + 0.2 + 0.0265); gTV.add(scr);
+  })();
+
+  // bookshelf on the west wall
+  const gShelf = gOutlet;
+  (function () {
+    const x0 = -SL / 2 + 0.17, z0 = -1.15, w = 0.9, h = 1.8, d = 0.32;
+    box(0.03, h, w, x0 - d / 2 + 0.015, h / 2, z0, 0x6b4a30, gShelf);
+    box(d, h, 0.03, x0, h / 2, z0 - w / 2 + 0.015, 0x6b4a30, gShelf);
+    box(d, h, 0.03, x0, h / 2, z0 + w / 2 - 0.015, 0x6b4a30, gShelf);
+    for (let k = 0; k <= 4; k++) box(d, 0.03, w, x0, 0.02 + k * (h - 0.03) / 4, z0, 0x7a5638, gShelf);
+    const cols = [0xb5503c, 0x3f6f8c, 0xd8c079, 0x5b7b52, 0xe3dccb, 0x8a4e6b, 0x2f4a6a, 0xc98a4a];
+    let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let k = 0; k < 4; k++) {
+      let zz = z0 - w / 2 + 0.05;
+      const yb = 0.035 + k * (h - 0.03) / 4;
+      while (zz < z0 + w / 2 - 0.1) {
+        const bw = 0.025 + rnd() * 0.03, bh = 0.22 + rnd() * 0.14;
+        if (rnd() < 0.12) { zz += 0.07; continue; }
+        box(d * 0.78, bh, bw, x0 + 0.01, yb + bh / 2, zz + bw / 2, cols[Math.floor(rnd() * cols.length)], gShelf);
+        zz += bw + 0.004;
+      }
+    }
+  })();
+
+  // framed art above the sofa
+  (function () {
+    const mk = (w, h, x, y, hue) => {
+      const c = document.createElement('canvas'); c.width = 400; c.height = Math.round(400 * h / w);
+      const g = c.getContext('2d');
+      g.fillStyle = '#efe9dc'; g.fillRect(0, 0, c.width, c.height);
+      const cols = hue === 0 ? ['#3f6f8c', '#d8a45a', '#b5503c'] : ['#5b7b52', '#e0c27a', '#3f6f8c'];
+      g.fillStyle = cols[0]; g.beginPath(); g.arc(c.width * 0.38, c.height * 0.52, c.height * 0.28, 0, 7); g.fill();
+      g.fillStyle = cols[1]; g.beginPath(); g.arc(c.width * 0.62, c.height * 0.42, c.height * 0.2, 0, 7); g.fill();
+      g.fillStyle = cols[2]; g.fillRect(c.width * 0.18, c.height * 0.76, c.width * 0.64, c.height * 0.045);
+      box(w + 0.06, h + 0.06, 0.03, x, y, SW / 2 - 0.016, 0x2b231d, gSouth);
+      const pm = texMat(c);
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), pm);
+      pl.position.set(x, y, SW / 2 - 0.033); pl.rotation.y = Math.PI; gSouth.add(pl);
+    };
+    mk(0.7, 0.5, SX - 0.5, 1.55, 0); mk(0.5, 0.65, SX + 0.4, 1.5, 1);
+  })();
+
+  // curtains around the window
+  [[-0.27, 0.34], [1.47, 0.34]].forEach((c) => {
+    const z = c[0] + 0.0;
+    for (let k = 0; k < 4; k++) box(0.05, 2.0, 0.085, SL / 2 - 0.07, 1.25, (c[0] === -0.27 ? -0.14 : 1.34) + (k - 1.5) * 0.085 + (k % 2 ? 0.015 : 0), 0xe6dfd0, gWin).scale.x = k % 2 ? 1.5 : 1;
+  });
+  box(0.04, 0.04, 1.9, SL / 2 - 0.07, 2.28, 0.6, 0x3a2f28, gWin);
+
+  // floor lamp with a warm glow
+  const LX = 1.75, LZ = 1.35;
+  cyl(0.13, 0.15, 0.03, LX, 0.015, LZ, 0x2b2b2b);
+  cyl(0.012, 0.012, 1.35, LX, 0.7, LZ, 0x2b2b2b);
+  cyl(0.15, 0.2, 0.28, LX, 1.5, LZ, 0xfff1d0, null, 0xe6b66c);
+  const lampLight = new THREE.PointLight(0xffd29a, 0.55, 4.2);
+  lampLight.position.set(LX - 0.1, 1.55, LZ - 0.1);
+  room.add(lampLight);
+
+  // plant in the north-east corner
+  const PX = SL / 2 - 0.42, PZ = -SW / 2 + 0.42;
+  cyl(0.17, 0.12, 0.3, PX, 0.15, PZ, 0xb87a56);
+  cyl(0.15, 0.15, 0.02, PX, 0.31, PZ, 0x3a2b20);
+  [[0, 0.62, 0, 0.26], [-0.1, 0.8, 0.06, 0.2], [0.1, 0.78, -0.07, 0.19], [0.02, 0.98, 0.02, 0.16], [-0.12, 0.55, -0.08, 0.15]].forEach((b) => ball(b[3], PX + b[0], b[1], PZ + b[2], 0x4f7a4a));
+  cyl(0.012, 0.012, 0.3, PX, 0.45, PZ, 0x4a3a2a);
+
+  /* ---------- sample point cloud ---------- */
+  const spts = [];
+  function sampleBox(cx, cy, cz, sx, sy, sz, n) {
+    const a = [sy * sz, sy * sz, sx * sz, sx * sz, sx * sy, sx * sy];
+    const tot = a.reduce((s, v) => s + v, 0);
+    for (let i = 0; i < n; i++) {
+      let r = Math.random() * tot, f = 0;
+      while (f < 5 && r > a[f]) { r -= a[f]; f++; }
+      const u = Math.random() - 0.5, v = Math.random() - 0.5;
+      let x, y, z;
+      if (f === 0) { x = 0.5; y = u; z = v; }
+      else if (f === 1) { x = -0.5; y = u; z = v; }
+      else if (f === 2) { y = 0.5; x = u; z = v; }
+      else if (f === 3) { y = -0.5; x = u; z = v; }
+      else if (f === 4) { z = 0.5; x = u; y = v; }
+      else { z = -0.5; x = u; y = v; }
+      const px = cx + x * sx + (Math.random() - 0.5) * 0.012;
+      const py = cy + y * sy + (Math.random() - 0.5) * 0.012;
+      const pz = cz + z * sz + (Math.random() - 0.5) * 0.012;
+      spts.push({ x: px, y: py, z: pz, k: Math.atan2(pz, px) + (Math.random() - 0.5) * 0.9 });
+    }
+  }
+  sampleBox(0, SH / 2, 0, SL, SH, SW, 10200);
+  sampleBox(0.4, 0.3, SW / 2 - 0.55, 1.9, 0.5, 0.85, 1100);
+  sampleBox(0.4, 0.6, SW / 2 - 0.22, 1.9, 0.5, 0.2, 650);
+  sampleBox(0.4, 0.4, 0.25, 1.0, 0.05, 0.55, 380);
+  sampleBox(0.95, 0.22, -SW / 2 + 0.22, 1.3, 0.44, 0.4, 480);
+  sampleBox(0.95, 0.78, -SW / 2 + 0.2, 1.15, 0.66, 0.05, 330);
+  sampleBox(-SL / 2 + 0.17, 0.9, -1.15, 0.32, 1.8, 0.9, 700);
+  sampleBox(SL / 2 - 0.42, 0.7, -SW / 2 + 0.42, 0.4, 0.8, 0.4, 330);
+  sampleBox(1.75, 1.0, 1.35, 0.25, 1.1, 0.25, 160);
+  sampleBox(0.4, 0.012, 0.5, 2.4, 0.02, 1.6, 700);
+  sampleBox(-0.9, 1.0, -SW / 2 + 0.03, 0.9, 2.0, 0.06, 600);
+  sampleBox(SL / 2 - 0.03, 1.55, 0.6, 0.05, 1.2, 1.3, 600);
+  spts.sort((a, b) => a.k - b.k);
+  const SN = spts.length;
+  const spos = new Float32Array(SN * 3), scol = new Float32Array(SN * 3);
+  for (let i = 0; i < SN; i++) { spos[i * 3] = spts[i].x; spos[i * 3 + 1] = spts[i].y; spos[i * 3 + 2] = spts[i].z; }
+  const sgeo = new THREE.BufferGeometry();
+  sgeo.setAttribute('position', new THREE.BufferAttribute(spos, 3));
+  sgeo.setAttribute('color', new THREE.BufferAttribute(scol, 3));
+  const smat = new THREE.PointsMaterial({ size: 0.045, vertexColors: true, transparent: true, opacity: 0, depthWrite: false });
+  const sobj = new THREE.Points(sgeo, smat);
+  scene.add(sobj);
+  const cloudS = { obj: sobj, geo: sgeo, mat: smat, N: SN };
+  let cloudC = null;
+
+  function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function syncTheme() {
+    const acc = new THREE.Color(cssVar('--accent') || '#2455d9');
+    const white = new THREE.Color(0xffffff), c = new THREE.Color();
+    for (let j = 0; j < SN; j++) {
+      c.copy(acc).lerp(white, Math.min(0.55, spts[j].y / SH * 0.5));
+      scol[j * 3] = c.r; scol[j * 3 + 1] = c.g; scol[j * 3 + 2] = c.b;
+    }
+    sgeo.attributes.color.needsUpdate = true;
+    edgeMat.color.set(cssVar('--fg') || '#14202e');
+    mDotMat.color.set(cssVar('--accent') || '#2455d9');
+    sweepFill.material.color.set(cssVar('--accent') || '#2455d9');
+    sweepLine.material.color.set(cssVar('--accent') || '#2455d9');
+  }
+  syncTheme();
+  try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncTheme); } catch (e) {}
+  new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  /* ---------- custom room (built from photos) ---------- */
+  const cGroup = new THREE.Group();
+  cGroup.visible = false;
+  scene.add(cGroup);
+  let cMats = [], cEdges = null;
+
+  function clearCustomRoom() {
+    cGroup.children.slice().forEach((m) => {
+      cGroup.remove(m);
+      m.geometry.dispose();
+      if (m.material.map) m.material.map.dispose();
+      m.material.dispose();
+    });
+    cMats = [];
+    if (cEdges) { scene.remove(cEdges); cEdges.geometry.dispose(); cEdges = null; }
+  }
+  // The part of a photo that is shown on its wall, as fractions of the photo. A straight-on photo of a wall
+  // also shows floor, ceiling and side walls. When Claude gave the wall's rectangle, only that part is used,
+  // so doors and windows reach the corners. Otherwise the photo is cropped from the center to fit.
+  function coverRect(sr, tr) {
+    if (sr > tr) { const m = (1 - tr / sr) / 2; return { x0: m, x1: 1 - m, y0: 0, y1: 1 }; }
+    const m = (1 - sr / tr) / 2;
+    return { x0: 0, x1: 1, y0: m, y1: 1 - m };
+  }
+  function cropRect(i) {
+    const ph = custom.photos[i];
+    if (!ph) return null;
+    const w = custom.fit && custom.est && custom.est.walls ? custom.est.walls[i + 1] : null;
+    if (w) return { x0: w.left, x1: w.right, y0: w.top, y1: w.bottom, fit: true };
+    const lens = [custom.L, custom.W, custom.L, custom.W];
+    const r = coverRect(ph.canvas.width / ph.canvas.height, lens[i] / custom.H);
+    r.fit = false;
+    return r;
+  }
+  // soft darkening into corners, the ceiling line and the floor line, and a slightly different brightness per wall
+  function shadeWall(g, tw, th, i) {
+    let gr = g.createLinearGradient(0, 0, tw, 0);
+    gr.addColorStop(0, 'rgba(0,0,0,0.32)'); gr.addColorStop(0.08, 'rgba(0,0,0,0)');
+    gr.addColorStop(0.92, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.32)');
+    g.fillStyle = gr; g.fillRect(0, 0, tw, th);
+    gr = g.createLinearGradient(0, 0, 0, th);
+    gr.addColorStop(0, 'rgba(0,0,0,0.22)'); gr.addColorStop(0.06, 'rgba(0,0,0,0)');
+    gr.addColorStop(0.9, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.26)');
+    g.fillStyle = gr; g.fillRect(0, 0, tw, th);
+    g.fillStyle = 'rgba(0,0,0,' + [0, 0.07, 0.15, 0.05][i] + ')';
+    g.fillRect(0, 0, tw, th);
+  }
+  function wallCanvas(i, tw, th, shade) {
+    const s = custom.photos[i].canvas, r = cropRect(i), c = document.createElement('canvas');
+    c.width = tw; c.height = th;
+    const g = c.getContext('2d');
+    g.drawImage(s, r.x0 * s.width, r.y0 * s.height, (r.x1 - r.x0) * s.width, (r.y1 - r.y0) * s.height, 0, 0, tw, th);
+    if (shade) shadeWall(g, tw, th, i);
+    return c;
+  }
+  // wood-plank floor in the floor color: 12 cm boards about 1.2 m long, with seams, grain and shade near the walls
+  function floorCanvas(L, W, hex) {
+    const tw = 1024, th = clamp(Math.round(tw * W / L), 256, 1024);
+    const c = document.createElement('canvas');
+    c.width = tw; c.height = th;
+    const g = c.getContext('2d'), base = new THREE.Color(hex);
+    const bh = Math.max(10, Math.round(th * 0.12 / W)), bw = Math.round(tw * 1.2 / L);
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let y = 0; y < th; y += bh) {
+      let x = -Math.round(rnd() * bw);
+      while (x < tw) {
+        const w = Math.round(bw * (0.7 + rnd() * 0.6)), s = 0.88 + rnd() * 0.22;
+        g.fillStyle = 'rgb(' + [base.r, base.g, base.b].map((v) => Math.round(clamp(v * s, 0, 1) * 255)).join(',') + ')';
+        g.fillRect(x, y, w, bh);
+        g.strokeStyle = 'rgba(0,0,0,0.07)'; g.lineWidth = 1;
+        for (let k = 0; k < 3; k++) { const gy = y + 2 + rnd() * (bh - 4); g.beginPath(); g.moveTo(x, gy); g.lineTo(x + w, gy + (rnd() - 0.5) * 2); g.stroke(); }
+        g.fillStyle = 'rgba(0,0,0,0.24)'; g.fillRect(x, y, 1.5, bh);
+        x += w;
+      }
+      g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(0, y, tw, 1.5);
+    }
+    const edge = (x0, y0, x1, y1) => {
+      const gr = g.createLinearGradient(x0, y0, x1, y1);
+      gr.addColorStop(0, 'rgba(0,0,0,0.34)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, tw, th);
+    };
+    edge(0, 0, tw * 0.07, 0); edge(tw, 0, tw * 0.93, 0); edge(0, 0, 0, th * 0.09); edge(0, th, 0, th * 0.91);
+    return c;
+  }
+  // wall index 0..3 runs clockwise from above: north, east, south, west
+  function wallXZ(i, lx, L, W) {
+    return i === 0 ? [lx, -W / 2] : i === 1 ? [L / 2, lx] : i === 2 ? [-lx, W / 2] : [-L / 2, -lx];
+  }
+  const WALL_DIR = ['z-', 'x+', 'z+', 'x-'];
+
+  function buildCustomRoom() {
+    clearCustomRoom();
+    clearMeasures('custom');
+    const L = custom.L, W = custom.W, H = custom.H;
+    const lens = [L, W, L, W];
+    const rotY = [0, -Math.PI / 2, Math.PI, Math.PI / 2];
+    const at = [[0, H / 2, -W / 2], [L / 2, H / 2, 0], [0, H / 2, W / 2], [-L / 2, H / 2, 0]];
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1);
+    for (let i = 0; i < 4; i++) {
+      const len = lens[i], ph = custom.photos[i];
+      let m;
+      if (ph) {
+        const tw = 1024, th = clamp(Math.round(tw * H / len), 256, 1024);
+        m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(wallCanvas(i, tw, th, true)), transparent: true, opacity: 1 });
+        m.map.anisotropy = maxAniso;
+      } else {
+        m = new THREE.MeshLambertMaterial({ color: 0xd8d3c8, transparent: true, opacity: 1 });
+      }
+      cMats.push(m);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(len, H), m);
+      mesh.rotation.y = rotY[i];
+      mesh.position.set(at[i][0], at[i][1], at[i][2]);
+      cGroup.add(mesh);
+    }
+    const fm = new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(floorCanvas(L, W, custom.floor)), color: 0xd2d2d2, transparent: true, opacity: 1 });
+    fm.map.anisotropy = maxAniso;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(L, W), fm);
+    floor.rotation.x = -Math.PI / 2;
+    cGroup.add(floor);
+    const cm = new THREE.MeshLambertMaterial({ color: 0xf1efe9, transparent: true, opacity: 1 });
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(L, W), cm);
+    ceil.rotation.x = Math.PI / 2;
+    ceil.position.y = H;
+    cGroup.add(ceil);
+    cMats.push(fm, cm);
+    const eg = new THREE.BoxGeometry(L, H, W);
+    eg.translate(0, H / 2, 0);
+    cEdges = new THREE.LineSegments(new THREE.EdgesGeometry(eg), edgeMat);
+    eg.dispose();
+    scene.add(cEdges);
+  }
+
+  function buildCustomCloud() {
+    const L = custom.L, W = custom.W, H = custom.H;
+    const lens = [L, W, L, W];
+    const per = 70000 / (2 * (L + W) * H + 2 * L * W);
+    const items = [];
+    const push = (x, y, z, r, g, b) => items.push({ x: x, y: y, z: z, k: Math.atan2(z, x) + (Math.random() - 0.5) * 0.9, r: r, g: g, b: b });
+    for (let i = 0; i < 4; i++) {
+      const len = lens[i], ph = custom.photos[i];
+      let px = null;
+      if (ph) {
+        const pw = 512, pht = Math.max(128, Math.round(pw * H / len));
+        const cc = wallCanvas(i, pw, pht, false);
+        px = { d: cc.getContext('2d').getImageData(0, 0, pw, pht).data, w: pw, h: pht };
+      }
+      // one jittered point per grid cell, so coverage is even instead of clumped
+      const n = Math.round(len * H * per);
+      const gx = Math.max(1, Math.round(Math.sqrt(n * len / H))), gy = Math.max(1, Math.round(n / gx));
+      for (let j = 0; j < gx * gy; j++) {
+        const u = ((j % gx) + Math.random()) / gx, v = (Math.floor(j / gx) + Math.random()) / gy;
+        const xz = wallXZ(i, (u - 0.5) * len, L, W);
+        let r, g, b;
+        if (px) {
+          const ix = Math.min(px.w - 1, Math.floor(u * px.w)), iy = Math.min(px.h - 1, Math.floor((1 - v) * px.h));
+          const k = (iy * px.w + ix) * 4;
+          r = px.d[k] / 255; g = px.d[k + 1] / 255; b = px.d[k + 2] / 255;
+        } else { r = g = b = 0.78 + Math.random() * 0.06; }
+        push(xz[0] + (Math.random() - 0.5) * 0.01, v * H, xz[1] + (Math.random() - 0.5) * 0.01, r, g, b);
+      }
+    }
+    const fc = new THREE.Color(custom.floor);
+    const nf = Math.round(L * W * per);
+    const fgx = Math.max(1, Math.round(Math.sqrt(nf * L / W))), fgy = Math.max(1, Math.round(nf / fgx));
+    for (let j = 0; j < fgx * fgy; j++) {
+      const s = 0.9 + Math.random() * 0.2;
+      const fx = (((j % fgx) + Math.random()) / fgx - 0.5) * L, fz = ((Math.floor(j / fgx) + Math.random()) / fgy - 0.5) * W;
+      push(fx, 0.005, fz, fc.r * s, fc.g * s, fc.b * s);
+      push(fx, H - 0.005, fz, 0.92, 0.91, 0.88);
+    }
+    items.sort((a, b) => a.k - b.k);
+    if (cloudC) { scene.remove(cloudC.obj); cloudC.geo.dispose(); cloudC.mat.dispose(); }
+    const n = items.length, p = new Float32Array(n * 3), c = new Float32Array(n * 3);
+    items.forEach((it, i) => {
+      p[i * 3] = it.x; p[i * 3 + 1] = it.y; p[i * 3 + 2] = it.z;
+      c[i * 3] = it.r; c[i * 3 + 1] = it.g; c[i * 3 + 2] = it.b;
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    const m = new THREE.PointsMaterial({ size: 0.028, vertexColors: true, transparent: true, opacity: 0, depthWrite: false });
+    const obj = new THREE.Points(geo, m);
+    obj.visible = false;
+    scene.add(obj);
+    cloudC = { obj: obj, geo: geo, mat: m, N: n };
+  }
+
+  /* ---------- camera orbit ---------- */
+  const cam = { th: 0.75, ph: 0.5, r: 8.6 };
+  let camLim = { min: 4, max: 13 };
+  let goal = null, touched = false, reduced = false;
+  try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  const target = new THREE.Vector3(0, 1.0, 0);
+  let vw = 1, vh = 1;
+  function fitCam() {
+    const m = Math.max(dim.L, dim.W);
+    cam.r = m * 2.05;
+    camLim = { min: m * 0.95, max: m * 3.1 };
+    target.set(0, dim.H * 0.4, 0);
+  }
+  function fitR() { const a = vw / vh; return cam.r * (a < 1 ? 1 / Math.pow(Math.max(a, 0.6), 0.8) : 1); }
+  function placeCamera() {
+    const r = fitR();
+    camera.position.set(
+      target.x + r * Math.cos(cam.ph) * Math.sin(cam.th),
+      target.y + r * Math.sin(cam.ph),
+      target.z + r * Math.cos(cam.ph) * Math.cos(cam.th)
+    );
+    camera.lookAt(target);
+  }
+  function resize() {
+    const rect = view.getBoundingClientRect();
+    vw = Math.max(1, rect.width); vh = Math.max(1, rect.height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(vw, vh, false);
+    camera.aspect = vw / vh;
+    camera.updateProjectionMatrix();
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(view); else window.addEventListener('resize', resize);
+  resize();
+
+  const ptrs = new Map();
+  let lastDist = 0;
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    touched = true; goal = null; if (typeof stopTour === 'function') stopTour();
+    if (ptrs.size === 2) { const a = Array.from(ptrs.values()); lastDist = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const p = ptrs.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (ptrs.size === 1) {
+      cam.th -= dx * 0.008;
+      cam.ph = clamp(cam.ph + dy * 0.006, 0.12, 1.3);
+    } else if (ptrs.size === 2) {
+      const a = Array.from(ptrs.values());
+      const d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+      if (lastDist) cam.r = clamp(cam.r * lastDist / d, camLim.min, camLim.max);
+      lastDist = d;
+    }
+  });
+  const endPtr = (e) => { ptrs.delete(e.pointerId); lastDist = 0; };
+  canvas.addEventListener('pointerup', endPtr);
+  canvas.addEventListener('pointercancel', endPtr);
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    touched = true; goal = null; if (typeof stopTour === 'function') stopTour();
+    cam.r = clamp(cam.r * (1 + e.deltaY * 0.001), camLim.min, camLim.max);
+  }, { passive: false });
+
+  /* ---------- measuring ---------- */
+  const mlabelsEl = $('mlabels'), measBtn = $('measBtn'), measClear = $('measClear');
+  const mGroup = new THREE.Group();
+  scene.add(mGroup);
+  const raycaster = new THREE.Raycaster();
+  const measures = [];
+  const UP = new THREE.Vector3(0, 1, 0);
+  const MAX_MEAS = 6;
+  let measuring = false, pend = null, tap = null;
+
+  function setHud() {
+    if (scanning) return;
+    $('hudL').textContent = measuring ? (pend ? 'Tap the second point' : 'Tap the first point') : 'Drag to rotate';
+    $('hudR').textContent = measuring ? 'Straight-line distance' : 'Pinch to zoom';
+  }
+  function mDot(p) {
+    const m = new THREE.Mesh(mDotGeo, mDotMat);
+    m.position.copy(p);
+    m.scale.setScalar(Math.max(dim.L, dim.W) * 0.011);
+    m.renderOrder = 12;
+    mGroup.add(m);
+    return m;
+  }
+  function pickPoint(cx, cy) {
+    const r = canvas.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    raycaster.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
+    const hit = raycaster.intersectObjects(src === 'sample' ? [shell] : cGroup.children, false)[0];
+    return hit ? hit.point.clone() : null;
+  }
+  function removeMeasure(m) {
+    mGroup.remove(m.bar, m.dotA, m.dotB);
+    m.label.remove();
+  }
+  function dropPend() {
+    if (pend) { mGroup.remove(pend.dot); pend = null; }
+  }
+  function drawMine() {
+    const mine = measures.filter((m) => m.src === src);
+    $('mineWrap').hidden = mine.length === 0;
+    const body = $('mine');
+    body.textContent = '';
+    measures.forEach((m) => { m.label.textContent = fmtLen(m.d); });
+    mine.forEach((m, i) => {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th'); th.scope = 'row'; th.textContent = 'Line ' + (i + 1);
+      const td = document.createElement('td'); td.textContent = fmtLen(m.d);
+      tr.append(th, td); body.appendChild(tr);
+    });
+    measClear.hidden = mine.length === 0 && !(pend && pend.src === src);
+  }
+  function clearMeasures(which) {
+    for (let i = measures.length - 1; i >= 0; i--) {
+      if (!which || measures[i].src === which) { removeMeasure(measures[i]); measures.splice(i, 1); }
+    }
+    if (pend && (!which || pend.src === which)) dropPend();
+    drawMine();
+    setHud();
+  }
+  function addMeasurePoint(p) {
+    if (pend && pend.src !== src) dropPend();
+    if (!pend) {
+      pend = { src: src, p: p, dot: mDot(p) };
+      drawMine(); setHud();
+      return;
+    }
+    const a = pend.p, dir = p.clone().sub(a), d = dir.length();
+    if (d < 0.02) return;
+    const bar = new THREE.Mesh(mBarGeo, mDotMat);
+    const r = Math.max(dim.L, dim.W) * 0.004;
+    bar.position.copy(a).add(p).multiplyScalar(0.5);
+    bar.scale.set(r, d, r);
+    bar.quaternion.setFromUnitVectors(UP, dir.normalize());
+    bar.renderOrder = 11;
+    mGroup.add(bar);
+    const label = document.createElement('div');
+    label.className = 'mlabel';
+    mlabelsEl.appendChild(label);
+    measures.push({ src: src, a: a, b: p, d: d, bar: bar, dotA: pend.dot, dotB: mDot(p), label: label });
+    pend = null;
+    const mine = measures.filter((m) => m.src === src);
+    if (mine.length > MAX_MEAS) { const old = mine[0]; removeMeasure(old); measures.splice(measures.indexOf(old), 1); }
+    drawMine(); setHud();
+  }
+  function setMeasuring(on) {
+    on = !!on;
+    if (on === measuring) return;
+    measuring = on;
+    if (!on) dropPend();
+    measBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    view.classList.toggle('measuring', on);
+    $('measHelp').hidden = !on;
+    drawMine(); setHud();
+  }
+  function updateMeasures(has) {
+    const show = has && cRoom > 0.5 && !scanning;
+    measures.forEach((m) => {
+      const on = show && m.src === src;
+      m.bar.visible = m.dotA.visible = m.dotB.visible = on;
+      let vis = on;
+      if (on) {
+        v3.copy(m.a).add(m.b).multiplyScalar(0.5).project(camera);
+        if (v3.z > 1) vis = false;
+        else m.label.style.transform = 'translate(' + ((v3.x * 0.5 + 0.5) * vw).toFixed(1) + 'px,' + ((-v3.y * 0.5 + 0.5) * vh).toFixed(1) + 'px) translate(-50%, -130%)';
+      }
+      m.label.hidden = !vis;
+    });
+    if (pend) pend.dot.visible = show && pend.src === src;
+    const off = !has || scanning || busy;
+    if (measBtn.disabled !== off) measBtn.disabled = off;
+    if (off && measuring) setMeasuring(false);
+  }
+  // a tap is one finger that barely moves; drags still rotate and two fingers still zoom
+  canvas.addEventListener('pointerdown', (e) => { tap = ptrs.size > 1 ? null : { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+  canvas.addEventListener('pointermove', (e) => {
+    if (tap && tap.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 6) tap = null;
+  });
+  canvas.addEventListener('pointercancel', () => { tap = null; });
+  canvas.addEventListener('pointerup', (e) => {
+    const t = tap;
+    tap = null;
+    if (!measuring || !t || t.id !== e.pointerId) return;
+    const p = pickPoint(e.clientX, e.clientY);
+    if (p) addMeasurePoint(p);
+  });
+  measBtn.addEventListener('click', () => setMeasuring(!measuring));
+  measClear.addEventListener('click', () => clearMeasures(src));
+
+  /* ---------- formatting ---------- */
+  function fmtLen(m) { return units === 'ft' ? (m * FT).toFixed(1) + ' ft' : m.toFixed(2) + ' m'; }
+  function fmtArea(m2) { return units === 'ft' ? (m2 * 10.7639).toFixed(0) + ' sq ft' : m2.toFixed(1) + ' m²'; }
+  function fmtPair(a, b) { return units === 'ft' ? (a * FT).toFixed(1) + ' × ' + (b * FT).toFixed(1) + ' ft' : a.toFixed(2) + ' × ' + b.toFixed(2) + ' m'; }
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+
+  /* ---------- panels ---------- */
+  const pinsEl = $('pins'), flagsEl = $('flags');
+  let pinEls = [], flagEls = [];
+  const stepEls = Array.from(document.querySelectorAll('#steps li'));
+
+  function wallPos(i, fx, y) {
+    const len = (i % 2 === 0) ? dim.L : dim.W, lx = (fx - 0.5) * len, off = 0.02;
+    return i === 0 ? [lx, y, -dim.W / 2 + off] : i === 1 ? [dim.L / 2 - off, y, lx] : i === 2 ? [-lx, y, dim.W / 2 - off] : [-dim.L / 2 + off, y, -lx];
+  }
+  function flagPos(f) { return f.wi != null ? wallPos(f.wi, f.fx, f.fy * dim.H) : f.pos; }
+
+  function buildFlags() {
+    pinsEl.textContent = '';
+    flagsEl.textContent = '';
+    pinEls = []; flagEls = [];
+    if (!FLAGS.length) {
+      const li = document.createElement('li');
+      li.className = 'none';
+      li.textContent = spec.noneText || '';
+      flagsEl.appendChild(li);
+      return;
+    }
+    FLAGS.forEach((f) => {
+      const pin = document.createElement('button');
+      pin.type = 'button'; pin.className = 'pin ' + f.sev; pin.textContent = f.id;
+      pin.setAttribute('aria-label', 'Flag ' + f.id + ': ' + f.title);
+      pin.addEventListener('click', () => selectFlag(f.id, true));
+      pinsEl.appendChild(pin); pinEls.push(pin);
+
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'flag';
+      const n = document.createElement('span'); n.className = 'num ' + f.sev; n.textContent = f.id;
+      const mid = document.createElement('span');
+      const t = document.createElement('b'); t.textContent = f.title;
+      const p = document.createElement('p'); p.textContent = f.text;
+      mid.append(t, p);
+      const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = f.label;
+      b.append(n, mid, tag);
+      b.addEventListener('click', () => selectFlag(f.id, true));
+      li.appendChild(b); flagsEl.appendChild(li); flagEls.push({ li: li, btn: b });
+    });
+    selectFlag(1, false);
+  }
+  function selectFlag(id, focus) {
+    selected = id;
+    FLAGS.forEach((f, i) => {
+      const on = f.id === id;
+      if (flagEls[i]) flagEls[i].btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      if (pinEls[i]) pinEls[i].classList.toggle('on', on);
+    });
+    if (focus) {
+      const f = FLAGS[id - 1];
+      let th = cam.th;
+      if (f.wall === 'x+') th = -Math.PI / 2;
+      else if (f.wall === 'x-') th = Math.PI / 2;
+      else if (f.wall === 'z-') th = 0;
+      else if (f.wall === 'z+') th = Math.PI;
+      const wall = f.wall !== 'floor', m = Math.max(dim.L, dim.W);
+      goal = { th: th, ph: wall ? 0.35 : 1.0, r: m * (wall ? 1.9 : 1.67) };
+    }
+  }
+
+  function drawSubs() {
+    const el = $('subs');
+    el.textContent = '';
+    (spec.subs || []).forEach((s) => {
+      const a = document.createElement('span'); a.textContent = s[0];
+      const bar = document.createElement('div'); bar.className = 'bar';
+      const i = document.createElement('i'); bar.appendChild(i);
+      if (reduced) i.style.width = s[1] + '%';
+      else { i.style.width = '0%'; requestAnimationFrame(() => requestAnimationFrame(() => { i.style.width = s[1] + '%'; })); }
+      const e = document.createElement('em'); e.textContent = s[1];
+      el.append(a, bar, e);
+    });
+  }
+  function drawMeas() {
+    const body = $('meas');
+    body.textContent = '';
+    spec.rows().forEach((r) => {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th'); th.scope = 'row'; th.textContent = r[0];
+      const td = document.createElement('td'); td.textContent = r[1];
+      tr.append(th, td); body.appendChild(tr);
+    });
+    $('uFt').setAttribute('aria-pressed', units === 'ft');
+    $('uM').setAttribute('aria-pressed', units === 'm');
+    const n = $('measNote');
+    n.hidden = !spec.note;
+    n.textContent = spec.note || '';
+    $('listing').textContent = spec.listing();
+    drawMine();
+  }
+  let countRaf = 0;
+  function countTo(el, v) {
+    cancelAnimationFrame(countRaf);
+    if (reduced || el.textContent === String(v)) { el.textContent = v; return; }
+    const from = /^\d+$/.test(el.textContent) ? +el.textContent : 0, t0 = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / 800);
+      el.textContent = Math.round(from + (v - from) * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) countRaf = requestAnimationFrame(step); else el.textContent = v;
+    };
+    countRaf = requestAnimationFrame(step);
+  }
+  function setShown(n, ready) {
+    shown = n;
+    flagEls.forEach((f, i) => { f.li.hidden = i >= n; });
+    const hasScore = spec.score != null;
+    $('cScore').classList.toggle('pending', !ready || !hasScore);
+    $('cMeas').classList.toggle('pending', !ready);
+    $('cList').classList.toggle('pending', !ready);
+    if (ready && hasScore) {
+      countTo($('scoreNum'), spec.score);
+      $('scoreLbl').textContent = 'out of 100, ' + (spec.score >= 80 ? 'good' : spec.score >= 60 ? 'fair' : 'needs work');
+    } else {
+      $('scoreNum').textContent = '--';
+      $('scoreLbl').textContent = ready && !hasScore ? 'add photos and use the estimate to score' : 'waiting for scan';
+    }
+  }
+  function setStep(s) {
+    if (s === lastStep) return;
+    lastStep = s;
+    stepEls.forEach((el, i) => {
+      el.classList.toggle('done', i < s);
+      el.classList.toggle('active', i === s);
+    });
+  }
+  function applySpec(sp) {
+    spec = sp; FLAGS = sp.flags; dim = { L: sp.L, W: sp.W, H: sp.H };
+    $('title').textContent = sp.name;
+    $('pillT').textContent = sp.pill;
+    stepEls.forEach((el, i) => { el.textContent = sp.steps[i]; });
+    buildFlags(); drawSubs(); drawMeas(); fitCam();
+  }
+
+  const activeCloud = () => (src === 'sample' ? cloudS : cloudC);
+  const hasModel = () => src === 'sample' || custom.built;
+
+  let tour = null;
+  const tourBtn = $('tourBtn');
+  function stopTour() {
+    tour = null;
+    tourBtn.textContent = 'Play tour';
+  }
+  function startTour() {
+    if (tour) { stopTour(); return; }
+    if (!hasModel() || scanning) return;
+    setMeasuring(false);
+    tour = { phase: 'scan', i: 0, next: null };
+    tourBtn.textContent = 'Stop tour';
+    startScan();
+  }
+  tourBtn.addEventListener('click', startTour);
+  function finish() {
+    scanning = false;
+    if (tour && tour.phase === 'scan') { tour.phase = 'run'; tour.next = null; }
+    view.classList.remove('scanning');
+    $('replay').disabled = !hasModel();
+    $('build').disabled = false;
+    setStep(4);
+    setShown(FLAGS.length, true);
+    $('barFill').style.width = '100%';
+    $('pct').textContent = '100%';
+    const C = activeCloud();
+    const n = C ? C.N.toLocaleString() : '0';
+    if (src === 'sample') $('readout').textContent = 'Scan complete. 1,284 frames, ' + n + ' points, 100% coverage.';
+    else $('readout').textContent = 'Model built from ' + plural(custom.photos.filter(Boolean).length, 'photo') + '. ' + n + ' points.';
+    setHud();
+  }
+  function emptyUI() {
+    scanning = false;
+    view.classList.remove('scanning');
+    $('replay').disabled = true;
+    setStep(-1); lastStep = -2;
+    stepEls.forEach((el) => el.classList.remove('done', 'active'));
+    $('barFill').style.width = '0%';
+    $('pct').textContent = '0%';
+    $('readout').textContent = 'Waiting for photos.';
+    shown = 0; flagEls = []; pinEls = []; pinsEl.textContent = ''; flagsEl.textContent = '';
+    const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Flags appear here after the model is built.';
+    flagsEl.appendChild(li);
+    $('subs').textContent = '';
+    $('measNote').hidden = true;
+    $('meas').textContent = '';
+    $('listing').textContent = '';
+    $('cScore').classList.add('pending'); $('cMeas').classList.add('pending'); $('cList').classList.add('pending');
+    $('scoreNum').textContent = '--'; $('scoreLbl').textContent = 'waiting for scan';
+    stepEls.forEach((el, i) => { el.textContent = CUSTOM_STEPS[i]; });
+    $('title').textContent = 'Your room';
+    $('pillT').textContent = 'Your photos, not built yet';
+  }
+  function startScan() {
+    if (!hasModel()) return;
+    scanning = true; scanStart = performance.now(); lastStep = -2;
+    scanMs = spec.scanMs;
+    view.classList.add('scanning');
+    $('replay').disabled = true;
+    $('build').disabled = true;
+    setMode('model');
+    goal = null; touched = true;
+    setMeasuring(false);
+    setShown(0, false);
+    $('hudR').textContent = 'Scanning';
+  }
+
+  function setMode(m) {
+    mode = m;
+    $('mModel').setAttribute('aria-pressed', m === 'model');
+    $('mPts').setAttribute('aria-pressed', m === 'points');
+  }
+  $('mModel').addEventListener('click', () => setMode('model'));
+  $('mPts').addEventListener('click', () => setMode('points'));
+  $('replay').addEventListener('click', () => { stopTour(); startScan(); });
+
+  $('copy').addEventListener('click', () => {
+    const btn = $('copy'), txt = $('listing').textContent;
+    const sel = () => {
+      const r = document.createRange(); r.selectNodeContents($('listing'));
+      const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      btn.textContent = 'Selected, press copy';
+    };
+    try {
+      navigator.clipboard.writeText(txt).then(() => {
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = 'Copy text'; }, 1600);
+      }, sel);
+    } catch (e) { sel(); }
+  });
+
+  /* ---------- units and size fields ---------- */
+  function setDimInputs() {
+    const f = units === 'ft' ? FT : 1, d = units === 'ft' ? 1 : 2, u = units === 'ft' ? 'ft' : 'm';
+    $('dL').value = (custom.L * f).toFixed(d);
+    $('dW').value = (custom.W * f).toFixed(d);
+    $('dH').value = (custom.H * f).toFixed(d);
+    $('dL').step = $('dW').step = $('dH').step = units === 'ft' ? '0.1' : '0.05';
+    $('dLl').textContent = 'Walls 1, 3 (' + u + ')';
+    $('dWl').textContent = 'Walls 2, 4 (' + u + ')';
+    $('dHl').textContent = 'Ceiling (' + u + ')';
+  }
+  function setUnits(u) { units = u; drawMeas(); setDimInputs(); }
+  $('uFt').addEventListener('click', () => setUnits('ft'));
+  $('uM').addEventListener('click', () => setUnits('m'));
+
+  function readDims() {
+    const f = units === 'ft' ? 1 / FT : 1;
+    const val = (id, cur) => { const s = $(id).value.trim(); return s === '' ? cur : num(s, cur) * f; };
+    custom.L = clamp(val('dL', custom.L), 1.5, 12);
+    custom.W = clamp(val('dW', custom.W), 1.5, 12);
+    custom.H = clamp(val('dH', custom.H), 2, 4.5);
+  }
+  ['dL', 'dW', 'dH'].forEach((id) => {
+    $(id).addEventListener('change', () => {
+      readDims();
+      setDimInputs();
+      if (custom.built && !busy && !scanning) {
+        buildCustomRoom(); buildCustomCloud();
+        custom.spec.L = custom.L; custom.spec.W = custom.W; custom.spec.H = custom.H;
+        custom.spec.note = 'Sizes edited by hand.';
+        custom.spec.flags = buildFlagList();
+        applySpec(custom.spec);
+        finish();
+      }
+    });
+  });
+
+  /* ---------- photos ---------- */
+  const slotsEl = $('slots');
+  const slotEls = [];
+  const HINTS = ['Any wall', 'Turn right', 'Turn right', 'Turn right'];
+  for (let i = 0; i < 4; i++) {
+    const lab = document.createElement('label');
+    lab.className = 'slot'; lab.setAttribute('for', 'f' + i);
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*'; inp.id = 'f' + i; inp.className = 'vh';
+    const t = document.createElement('span'); t.className = 't';
+    const b = document.createElement('b'); b.textContent = 'Wall ' + (i + 1);
+    const s = document.createElement('span'); s.textContent = HINTS[i] + ', add photo';
+    t.append(b, s);
+    lab.append(inp, t);
+    slotsEl.appendChild(lab);
+    slotEls.push({ lab: lab, t: t });
+    inp.addEventListener('change', () => { if (inp.files && inp.files[0]) loadPhoto(i, inp.files[0]); inp.value = ''; });
+  }
+  function setStatus(s) { $('capStatus').textContent = s || ''; }
+  function updatePhotoUI() {
+    const n = custom.photos.filter(Boolean).length;
+    $('phCount').textContent = n + ' of 4 photos';
+    $('clearPh').disabled = n === 0;
+    slotEls.forEach((s, i) => {
+      const ph = custom.photos[i];
+      s.lab.classList.toggle('has', !!ph);
+      const old = s.lab.querySelector('img'), oldL = s.lab.querySelector('.lab');
+      if (old) { URL.revokeObjectURL(old.src); old.remove(); }
+      if (oldL) oldL.remove();
+      s.t.hidden = !!ph;
+      if (ph) {
+        const img = document.createElement('img');
+        img.alt = 'Photo of wall ' + (i + 1);
+        img.src = URL.createObjectURL(ph.blob);
+        const l = document.createElement('span'); l.className = 'lab'; l.textContent = 'Wall ' + (i + 1);
+        s.lab.append(img, l);
+      }
+    });
+  }
+  function loadPhoto(i, file) {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const sc = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * sc));
+      c.height = Math.max(1, Math.round(img.naturalHeight * sc));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob((blob) => {
+        if (!blob) { setStatus('That photo could not be read. Try another.'); return; }
+        custom.photos[i] = { canvas: c, blob: blob };
+        updatePhotoUI();
+        setStatus(c.height > c.width ? 'Wall ' + (i + 1) + ' is an upright photo. Turn the phone sideways for a better fit on the wall.' : '');
+      }, 'image/jpeg', 0.85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); setStatus('That file is not an image the browser can open.'); };
+    img.src = url;
+  }
+  $('clearPh').addEventListener('click', () => { custom.photos = [null, null, null, null]; updatePhotoUI(); setStatus(''); });
+  updatePhotoUI();
+
+  /* ---------- Claude estimate ---------- */
+  function updateAiNote() {
+    $('aiNote').textContent = canAI
+      ? 'When you build, your photos are sent to Claude. It estimates the size and looks for visible defects. Estimates can be off by 10% or more, so correct the sizes if you have a tape measure.'
+      : 'Photo estimates are not available here, so the model uses the sizes above.';
+  }
+  (async () => {
+    try {
+      let C = window.claude;
+      try { if (!(C && C.use) && window.parent !== window) C = window.parent.claude; } catch (e) {}
+      if (C && C.use) {
+        const s = await C.use('sample');
+        if (s) {
+          let lim = null;
+          try { lim = await s.limits(); } catch (e) {}
+          if (lim && lim.images && lim.images.maxCount >= 1) { sampleFn = s; canAI = true; }
+        }
+      }
+    } catch (e) {}
+    updateAiNote();
+  })();
+
+  async function analyze(signal) {
+    const present = [];
+    custom.photos.forEach((p, i) => { if (p) present.push(i); });
+    const blobs = present.map((i) => custom.photos[i].blob);
+    const map = present.map((w, k) => 'Image ' + (k + 1) + ' is wall ' + (w + 1)).join('. ');
+    const prompt =
+      'You are measuring and inspecting one room from photos. ' + present.length + ' photos are attached. Each was taken near the middle of the room, facing one wall straight on. ' + map + '. ' +
+      'Walls are numbered clockwise as seen from above: wall 2 is on the right of wall 1 when you face wall 1, wall 3 is opposite wall 1, and wall 4 is on the left of wall 1. Walls 1 and 3 have the same length, and walls 2 and 4 have the same length.\n\n' +
+      'Estimate the room from visible scale clues only, such as a standard door (about 2.03 m tall and 0.81 m wide), light switches (about 1.2 m above the floor), outlets (about 0.3 m above the floor) and normal ceiling heights (2.4 to 3 m). Do not invent anything you cannot see. If you are unsure, say confidence is low.\n\n' +
+      'Reply with only one JSON object in this shape:\n' +
+      '{"roomType":"living room","lengthM":4.2,"widthM":3.6,"heightM":2.6,"confidence":"low","basis":"one short sentence naming the scale clues used","floorColor":"#a98963","walls":[{"wall":1,"left":0.05,"right":0.95,"top":0.1,"bottom":0.85}],"features":[{"type":"window","wall":2,"xFrac":0.5,"widthM":1.2,"heightM":1.1}],"defects":[{"wall":1,"xFrac":0.3,"yFrac":0.8,"severity":"warn","title":"Water stain at ceiling edge","text":"One or two plain sentences on what is visible and what to check."}],"scores":{"structure":80,"surfaces":80,"safety":80,"daylight":80}}\n\n' +
+      'walls has one entry per photo. It is the rectangle of that photo that the main wall fills, as fractions of the photo width and height measured from the top left: left and right are where the wall meets the side walls (use 0 or 1 if the wall runs past the edge of the photo), top is where the wall meets the ceiling and bottom is where it meets the floor (use 0 or 1 if the photo cuts it off). Leave out the floor, ceiling and side walls that also show in the photo.\n' +
+      'Rules: lengthM is the length of walls 1 and 3 and widthM is the length of walls 2 and 4, both in meters. confidence is low, medium or high. In features and defects, wall is 1 to 4 and xFrac is the position along that wall from its left edge to its right edge as it appears in the photo (0 to 1). yFrac is the height up the wall from the floor (0 to 1). features lists only windows and doors. defects lists only problems you can actually see on walls or ceilings, at most 5, with severity bad, warn or minor, and an empty array if there are none. scores are 0 to 100 for structure, surfaces, safety and daylight, based only on what the photos show. floorColor is the floor color as a hex value, or "#a98963" if no floor is visible.';
+    return sampleFn.json(prompt, { images: blobs, signal: signal });
+  }
+  function parseEstimate(r) {
+    if (!r || typeof r !== 'object') return null;
+    const o = {};
+    o.hasSize = Number.isFinite(Number(r.lengthM)) && Number.isFinite(Number(r.widthM)) && Number.isFinite(Number(r.heightM));
+    o.L = clamp(num(r.lengthM, custom.L), 1.5, 12);
+    o.W = clamp(num(r.widthM, custom.W), 1.5, 12);
+    o.H = clamp(num(r.heightM, custom.H), 2, 4.5);
+    o.roomType = typeof r.roomType === 'string' && r.roomType.trim() ? r.roomType.trim().toLowerCase().slice(0, 30) : 'room';
+    o.confidence = ['low', 'medium', 'high'].indexOf(r.confidence) >= 0 ? r.confidence : 'low';
+    o.basis = typeof r.basis === 'string' ? r.basis.slice(0, 160) : '';
+    o.floor = typeof r.floorColor === 'string' && /^#[0-9a-f]{6}$/i.test(r.floorColor) ? r.floorColor : null;
+    o.features = (Array.isArray(r.features) ? r.features : []).filter((f) => f && (f.type === 'window' || f.type === 'door')).slice(0, 8).map((f) => ({
+      type: f.type, wall: clamp(Math.round(num(f.wall, 1)), 1, 4), widthM: clamp(num(f.widthM, 1), 0.3, 4), heightM: clamp(num(f.heightM, 1), 0.5, 3)
+    }));
+    // the wall rectangle in each photo; anything implausibly small is ignored and that photo is cropped from the center instead
+    o.walls = {};
+    (Array.isArray(r.walls) ? r.walls : []).slice(0, 4).forEach((w) => {
+      if (!w) return;
+      const n = Math.round(num(w.wall, 0)), l = num(w.left, NaN), rt = num(w.right, NaN), t = num(w.top, NaN), b = num(w.bottom, NaN);
+      if (n < 1 || n > 4 || ![l, rt, t, b].every(Number.isFinite)) return;
+      const box = { left: clamp(l, 0, 1), right: clamp(rt, 0, 1), top: clamp(t, 0, 1), bottom: clamp(b, 0, 1) };
+      if (box.right - box.left < 0.4 || box.bottom - box.top < 0.35) return;
+      o.walls[n] = box;
+    });
+    o.defects = (Array.isArray(r.defects) ? r.defects : []).filter((d) => d && typeof d.title === 'string').slice(0, 5).map((d) => ({
+      wall: clamp(Math.round(num(d.wall, 1)), 1, 4), fx: clamp(num(d.xFrac, 0.5), 0.03, 0.97), fy: clamp(num(d.yFrac, 0.5), 0.05, 0.95),
+      sev: ['bad', 'warn', 'minor'].indexOf(d.severity) >= 0 ? d.severity : 'minor',
+      title: d.title.trim().slice(0, 80) || 'Possible defect', text: typeof d.text === 'string' ? d.text.trim().slice(0, 260) : ''
+    }));
+    const sc = r.scores && typeof r.scores === 'object' ? r.scores : {};
+    o.scores = ['structure', 'surfaces', 'safety', 'daylight'].map((k) => [cap(k), Math.round(clamp(num(sc[k], 75), 0, 100))]);
+    return o;
+  }
+  function errCopy(e) {
+    switch (e && e.code) {
+      case 'cancelled': return 'Stopped. Built with the sizes above.';
+      case 'not_granted': case 'sampling_disabled': case 'not_declared': case 'capability_disabled': case 'images_unavailable':
+        canAI = false; updateAiNote();
+        return 'Claude is not allowed to read photos on this page, so the model uses the sizes above.';
+      case 'rate_limited': return 'Claude is busy or a usage limit was reached. Built with the sizes above. Try again later.';
+      case 'image_rejected': return 'Claude could not read one of the photos. Built with the sizes above. Try a different photo.';
+      default: return 'The estimate did not work this time. Built with the sizes above.';
+    }
+  }
+
+  /* ---------- crack detector file ---------- */
+  // Expected shape: {"walls":[{"wall":1,"width":1600,"height":1000,"detections":[{"class":"crack","confidence":0.62,"x1":..,"y1":..,"x2":..,"y2":..}]}]}
+  // Boxes are in the pixels of the photo the model saw. Wall numbers match the photo slots.
+  function parseDetections(r) {
+    if (!r || !Array.isArray(r.walls)) return null;
+    const out = [];
+    r.walls.slice(0, 8).forEach((w) => {
+      if (!w || !Array.isArray(w.detections)) return;
+      const wall = Math.round(num(w.wall, 0)), pw = num(w.width, 0), ph = num(w.height, 0);
+      if (wall < 1 || wall > 4 || pw <= 0 || ph <= 0) return;
+      w.detections.slice(0, 40).forEach((d) => {
+        if (!d) return;
+        const c = Number(d.confidence), x1 = Number(d.x1), y1 = Number(d.y1), x2 = Number(d.x2), y2 = Number(d.y2);
+        if (![c, x1, y1, x2, y2].every(Number.isFinite)) return;
+        out.push({ wall: wall, pw: pw, ph: ph, conf: clamp(c, 0, 1), x1: x1, y1: y1, x2: x2, y2: y2,
+          cls: typeof d.class === 'string' && d.class.trim() ? d.class.trim().toLowerCase().slice(0, 30) : 'crack' });
+      });
+    });
+    return out;
+  }
+  function detectorFlags(startId) {
+    const lens = [custom.L, custom.W, custom.L, custom.W];
+    return (custom.det || []).slice().sort((a, b) => b.conf - a.conf).slice(0, 8).map((d, k) => {
+      const i = d.wall - 1;
+      // the wall shows only part of the photo, so map the box center through the same crop
+      const cr = cropRect(i) || coverRect(d.pw / d.ph, lens[i] / custom.H);
+      const cx0 = cr.x0, cx1 = cr.x1, cy0 = cr.y0, cy1 = cr.y1;
+      const nx = (d.x1 + d.x2) / 2 / d.pw, ny = (d.y1 + d.y2) / 2 / d.ph;
+      const outside = nx < cx0 || nx > cx1 || ny < cy0 || ny > cy1;
+      const sev = d.conf >= 0.5 ? 'warn' : 'minor';
+      return {
+        id: startId + k, title: d.cls === 'crack' ? 'Possible crack' : 'Possible ' + d.cls, sev: sev, label: sev === 'warn' ? 'Watch' : 'Minor',
+        wall: WALL_DIR[i], wi: i, fx: clamp((nx - cx0) / (cx1 - cx0), 0.03, 0.97), fy: clamp(1 - (ny - cy0) / (cy1 - cy0), 0.03, 0.97),
+        text: 'Crack detector, ' + Math.round(d.conf * 100) + '% confidence, wall ' + d.wall + '. It can mistake seams and shadows for cracks, so check it in person.' +
+          (outside ? ' It sits outside the part of the photo shown on the wall, so the pin is at the nearest edge.' : '')
+      };
+    });
+  }
+  function buildFlagList() {
+    const est = custom.est;
+    const a = est ? est.defects.map((d, k) => ({
+      id: k + 1, title: d.title, sev: d.sev, label: d.sev === 'bad' ? 'Fix first' : d.sev === 'warn' ? 'Watch' : 'Minor',
+      wall: WALL_DIR[d.wall - 1], wi: d.wall - 1, fx: d.fx, fy: d.fy, text: d.text || 'Check this area in person.'
+    })) : [];
+    return a.concat(detectorFlags(a.length + 1));
+  }
+  function updateDetUI() {
+    const d = custom.det;
+    $('detCount').textContent = d ? plural(d.length, 'detection') + ' loaded' + (custom.detName ? ' from ' + custom.detName : '') : 'No crack detector file loaded';
+    $('detClear').hidden = !d;
+  }
+  function refreshFlags() {
+    if (!custom.built || busy || scanning) return;
+    custom.spec.flags = buildFlagList();
+    applySpec(custom.spec);
+    finish();
+  }
+  $('detFile').addEventListener('change', async () => {
+    const f = $('detFile').files && $('detFile').files[0];
+    $('detFile').value = '';
+    if (!f) return;
+    try {
+      if (f.size > 2000000) throw new Error('large');
+      const det = parseDetections(JSON.parse(await f.text()));
+      if (!det) throw new Error('shape');
+      custom.det = det; custom.detName = f.name.slice(0, 40);
+      updateDetUI();
+      setStatus(det.length
+        ? 'Loaded ' + plural(det.length, 'detection') + '. ' + (custom.built ? 'Pins were added to the model.' : 'They will be pinned when you build.')
+        : 'The file has no detections, so nothing will be pinned.');
+      refreshFlags();
+    } catch (e) { setStatus('That is not a crack detector file. Use the file the notebook cell exports.'); }
+  });
+  $('detClear').addEventListener('click', () => { custom.det = null; custom.detName = ''; updateDetUI(); setStatus(''); refreshFlags(); });
+
+  function makeCustomSpec(est) {
+    const flags = buildFlagList();
+    const features = est ? est.features : [];
+    const roomType = est ? est.roomType : 'room';
+    const sp = {
+      kind: 'custom', name: cap(roomType),
+      get noneText() { return est || custom.det ? 'Nothing was flagged in these photos.' : 'No photo review was run, so nothing was flagged.'; },
+      get pill() {
+        const p = [];
+        if (est) p.push('Claude estimate');
+        if (custom.det) p.push('crack detector');
+        return p.length ? 'Your photos, ' + p.join(' and ') : 'Your photos, sizes entered by hand';
+      },
+      L: custom.L, W: custom.W, H: custom.H, flags: flags, steps: CUSTOM_STEPS, scanMs: 4200,
+      subs: est ? est.scores : [], score: est ? Math.round(est.scores.reduce((s, x) => s + x[1], 0) / est.scores.length) : null,
+      note: est ? 'Estimated from photos. Confidence: ' + est.confidence + '.' + (est.basis ? ' ' + est.basis : '') : 'Sizes entered by hand.',
+      rows: () => {
+        const r = [['Length (walls 1, 3)', fmtLen(custom.L)], ['Width (walls 2, 4)', fmtLen(custom.W)], ['Ceiling height', fmtLen(custom.H)], ['Floor area', fmtArea(custom.L * custom.W)]];
+        features.slice(0, 6).forEach((f) => r.push([cap(f.type) + ', wall ' + f.wall, fmtPair(f.widthM, f.heightM)]));
+        return r;
+      },
+      listing: () => {
+        const nw = features.filter((f) => f.type === 'window').length, nd = features.filter((f) => f.type === 'door').length;
+        let t = cap(roomType) + ' of about ' + fmtArea(custom.L * custom.W) + ' (' + (custom.L * custom.W).toFixed(1) + ' m²) with ' + fmtLen(custom.H) + ' ceilings';
+        t += est ? ', ' + plural(nw, 'window') + ' and ' + plural(nd, 'door') + '. ' : '. ';
+        const fl = sp.flags;
+        if (!est && !custom.det) return t + 'Sizes were entered by hand and no photo review was run.';
+        if (!fl.length) return t + 'Nothing was flagged in the photos.';
+        const counts = {};
+        fl.forEach((f) => { const k = f.title.toLowerCase(); counts[k] = (counts[k] || 0) + 1; });
+        const names = Object.keys(counts).map((k) => (counts[k] > 1 ? counts[k] + ' × ' + k : k));
+        const list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+        return t + 'The scan flagged ' + plural(fl.length, 'item') + ' for review: ' + list + '.';
+      }
+    };
+    return sp;
+  }
+
+  // shown only when Claude gave wall rectangles, so there is something to switch off
+  function syncFitUI() {
+    $('fitRow').hidden = !(custom.est && custom.est.walls && Object.keys(custom.est.walls).length);
+    $('fitWalls').checked = custom.fit;
+  }
+  $('fitWalls').addEventListener('change', () => {
+    custom.fit = $('fitWalls').checked;
+    if (custom.built && !busy && !scanning) {
+      buildCustomRoom(); buildCustomCloud();
+      custom.spec.flags = buildFlagList();
+      applySpec(custom.spec);
+      finish();
+    }
+  });
+
+  async function buildFlow() {
+    stopTour();
+    if (busy || scanning) return;
+    busy = true;
+    $('build').disabled = true; $('replay').disabled = true;
+    readDims();
+    setDimInputs();
+    setStatus('');
+    view.classList.add('scanning');
+    $('empty').hidden = true;
+    setMode('model');
+    lastStep = -2;
+    stepEls.forEach((el, i) => { el.textContent = CUSTOM_STEPS[i]; });
+    setStep(0);
+    $('barFill').style.width = '15%'; $('pct').textContent = '...';
+    $('readout').textContent = 'Reading photos.';
+    const pc = custom.photos.filter(Boolean).length;
+    let est = null, note = '';
+    if (pc > 0 && canAI) {
+      setStep(1);
+      $('barFill').style.width = '35%';
+      $('readout').textContent = 'Claude is reading the photos. This can take up to a minute.';
+      ctl = new AbortController();
+      $('stop').hidden = false;
+      try { est = parseEstimate(await analyze(ctl.signal)); if (!est) note = 'The estimate came back in an unexpected form. Built with the sizes above.'; }
+      catch (e) { note = errCopy(e); }
+      $('stop').hidden = true; ctl = null;
+    } else if (pc > 0) {
+      note = 'Photo estimates are not available here. Built with the sizes above.';
+    } else {
+      note = 'No photos added, so the walls are plain. Built with the sizes above.';
+    }
+    if (est) {
+      if (est.hasSize) { custom.L = est.L; custom.W = est.W; custom.H = est.H; }
+      if (est.floor) custom.floor = est.floor;
+    }
+    custom.est = est;
+    buildCustomRoom();
+    buildCustomCloud();
+    custom.spec = makeCustomSpec(est);
+    syncFitUI();
+    custom.built = true;
+    applySpec(custom.spec);
+    setDimInputs();
+    setStatus(note || (est ? 'Done. Sizes were filled in from the photos, and you can change them above.' : ''));
+    busy = false;
+    startScan();
+  }
+  $('build').addEventListener('click', buildFlow);
+  $('stop').addEventListener('click', () => { if (ctl) ctl.abort(); });
+
+  /* ---------- source switch ---------- */
+  function setSource(s) {
+    if (busy || scanning) return;
+    stopTour();
+    src = s;
+    dropPend();
+    $('sSample').setAttribute('aria-pressed', s === 'sample');
+    $('sCustom').setAttribute('aria-pressed', s === 'custom');
+    $('cCap').hidden = s !== 'custom';
+    goal = null;
+    if (s === 'sample') { applySpec(sampleSpec); $('empty').hidden = true; finish(); }
+    else if (custom.built) { applySpec(custom.spec); $('empty').hidden = true; finish(); }
+    else { emptyUI(); $('empty').hidden = false; dim = { L: custom.L, W: custom.W, H: custom.H }; fitCam(); }
+    setDimInputs();
+  }
+  $('sSample').addEventListener('click', () => setSource('sample'));
+  $('sCustom').addEventListener('click', () => setSource('custom'));
+
+  /* ---------- frame loop ---------- */
+  let last = performance.now();
+  const v3 = new THREE.Vector3();
+  function visibleFlag(f) {
+    const c = camera.position;
+    if (f.wall === 'x+') return c.x < dim.L / 2;
+    if (f.wall === 'x-') return c.x > -dim.L / 2;
+    if (f.wall === 'z-') return c.z > -dim.W / 2;
+    if (f.wall === 'z+') return c.z < dim.W / 2;
+    return true;
+  }
+  let cRoom = 1, cPts = 0, cEdge = 1;
+  const STEP_AT = [0, 0.5, 0.6, 0.8];
+
+  function tick(now) {
+    requestAnimationFrame(tick);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const C = activeCloud(), has = hasModel(), N = C ? C.N : 0;
+
+    let count = N, roomT, ptsT, edgeT;
+    if (scanning) {
+      const p = clamp((now - scanStart) / scanMs, 0, 1);
+      const capP = clamp(p / 0.55, 0, 1);
+      count = Math.floor(N * ease(capP));
+      const m = ease(clamp((p - 0.58) / 0.22, 0, 1));
+      roomT = m; edgeT = m; ptsT = 1 - 0.9 * m;
+      cam.th += dt * 0.5;
+      sweep.visible = capP < 1;
+      sweep.scale.set(dim.L / SL, 1, dim.W / SW);
+      sweep.position.y = dim.H * (0.5 - 0.5 * Math.cos(capP * Math.PI * 3));
+      if (spec.kind === 'sample') setStep(p < STEP_AT[1] ? 0 : p < STEP_AT[2] ? 1 : p < STEP_AT[3] ? 2 : 3);
+      else setStep(p < 0.6 ? 2 : 3);
+      const pctV = spec.kind === 'sample' ? p * 100 : 40 + p * 60;
+      $('barFill').style.width = pctV.toFixed(0) + '%';
+      $('pct').textContent = pctV.toFixed(0) + '%';
+      $('readout').textContent = spec.kind === 'sample'
+        ? Math.floor(capP * 1284) + ' frames, ' + count.toLocaleString() + ' points, ' + Math.round(capP * 100) + '% coverage'
+        : count.toLocaleString() + ' points placed from your photos';
+      const n = Math.floor(clamp((p - 0.8) / 0.18, 0, 1) * (FLAGS.length + 0.001));
+      if (n !== shown) setShown(n, false);
+      if (p >= 1) finish();
+    } else {
+      sweep.visible = false;
+      roomT = has && mode === 'model' ? 1 : 0;
+      ptsT = has && mode === 'points' ? 1 : 0;
+      edgeT = has ? (mode === 'model' ? 1 : 0.45) : 0;
+      if (!touched && !reduced) cam.th += dt * 0.12;
+    }
+
+    tourBtn.disabled = !has || (scanning && !tour);
+    if (tour && tour.phase === 'run' && !scanning) {
+      if (tour.next == null) tour.next = now + 900;
+      if (now >= tour.next) {
+        if (tour.i < FLAGS.length) {
+          const f = FLAGS[tour.i];
+          selectFlag(f.id, true);
+          try { if (flagEls[tour.i]) flagEls[tour.i].li.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' }); } catch (e) {}
+          tour.i++; tour.next = now + 4200;
+        } else {
+          goal = { th: cam.th + 0.6, ph: 0.55, r: Math.max(dim.L, dim.W) * 2.05 };
+          stopTour();
+        }
+      }
+    }
+    if (goal) {
+      const dth = Math.atan2(Math.sin(goal.th - cam.th), Math.cos(goal.th - cam.th));
+      cam.th += dth * 0.08;
+      cam.ph += (goal.ph - cam.ph) * 0.08;
+      cam.r += (goal.r - cam.r) * 0.08;
+      if (Math.abs(dth) < 0.01 && Math.abs(goal.ph - cam.ph) < 0.01) goal = null;
+    }
+
+    cRoom += (roomT - cRoom) * 0.18;
+    cPts += (ptsT - cPts) * 0.18;
+    cEdge += (edgeT - cEdge) * 0.18;
+    for (let i = 0; i < mats.length; i++) mats[i].opacity = cRoom;
+    for (let i = 0; i < cMats.length; i++) cMats[i].opacity = cRoom;
+    room.visible = src === 'sample' && cRoom > 0.01;
+    edges.visible = src === 'sample';
+    cGroup.visible = src === 'custom' && cRoom > 0.01;
+    if (cEdges) cEdges.visible = src === 'custom';
+    edgeMat.opacity = cEdge;
+    cloudS.obj.visible = src === 'sample' && cPts > 0.01;
+    if (cloudC) cloudC.obj.visible = src === 'custom' && cPts > 0.01;
+    if (C) { C.mat.opacity = cPts; C.geo.setDrawRange(0, count); }
+
+    placeCamera();
+    const c = camera.position;
+    for (let k = 0; k < culls.length; k++) culls[k].g.visible = culls[k].test(c);
+
+    for (let j = 0; j < pinEls.length; j++) {
+      const f = FLAGS[j], el = pinEls[j];
+      let show = has && j < shown && cRoom > 0.5 && visibleFlag(f);
+      if (show) {
+        const pp = flagPos(f);
+        v3.set(pp[0], pp[1], pp[2]).project(camera);
+        if (v3.z > 1) show = false;
+        else el.style.transform = 'translate(' + ((v3.x * 0.5 + 0.5) * vw).toFixed(1) + 'px,' + ((-v3.y * 0.5 + 0.5) * vh).toFixed(1) + 'px)';
+      }
+      el.hidden = !show;
+    }
+    updateMeasures(has);
+    renderer.render(scene, camera);
+  }
+
+  applySpec(sampleSpec);
+  setDimInputs();
+  finish();
+  placeCamera();
+  requestAnimationFrame(tick);
+})();
+</script>
+
