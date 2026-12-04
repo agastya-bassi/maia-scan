@@ -96,6 +96,21 @@ tr.tot td{font-weight:700;border-bottom:0;border-top:2px solid var(--ink)}
 .src li{margin-bottom:6px;break-inside:avoid}
 a{color:var(--brand)}
 .scroll{overflow-x:auto}
+.grades{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:26px}
+.gc{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:18px 20px 20px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center}
+.gc .g{grid-row:span 2;width:68px;height:68px;border-radius:14px;background:var(--lime);color:#00463c;display:grid;place-items:center;font:700 38px/1 "Inter Tight",Inter,sans-serif}
+.gc .g.b{background:#f3e2a8}.gc .g.c{background:#ffd3a8}.gc .g.d{background:#ffb4a6}
+.gc h3{margin:0;font:600 18px/1.2 "Inter Tight",Inter,sans-serif}
+.gc .q{font-size:13.5px;color:rgba(255,255,255,.7)}
+.gc p{grid-column:1/-1;margin:10px 0 0;font-size:15px;color:rgba(255,255,255,.9)}
+.gc .f{grid-column:1/-1;font-size:13.5px;color:var(--lime);margin-top:4px}
+.gr{display:inline-grid;place-items:center;width:40px;height:32px;border-radius:8px;font:700 16px "Inter Tight",Inter;background:var(--soft);color:var(--brand)}
+.gr.b{background:color-mix(in srgb,#e8a317 22%,transparent);color:light-dark(#8a5a00,#f0c45a)}.gr.c,.gr.d{background:color-mix(in srgb,var(--coral) 18%,transparent);color:var(--coral)}.gr.na{background:var(--surface);color:var(--muted);font:500 12.5px Inter;width:auto;padding:0 10px}
+details.more>summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:14px;padding:16px 20px;font:600 18px "Inter Tight",Inter,sans-serif}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary span:first-child::after{content:" +";color:var(--brand)}details.more[open]>summary span:first-child::after{content:" −"}
+details.more>section{padding-inline:0}
+@media (max-width:900px){.grades{grid-template-columns:1fr}}
 @media (max-width:900px){.two{grid-template-columns:1fr}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.fig:nth-child(2){border-right:0}.fig:nth-child(3){padding-left:0}.open{grid-template-columns:1fr}.src{columns:1}}
 @media (max-width:600px){.tl .ax,.tl .r{grid-template-columns:110px minmax(0,1fr) 44px;gap:8px}.tl .lab{font-size:12.5px}.yrs .r{grid-template-columns:44px minmax(0,1fr) 112px}.yrs .v{font-size:12.5px}table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--muted);font-size:12.5px}.stack td.n{text-align:start}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -105,23 +120,23 @@ a{color:var(--brand)}
 <body>
 <section class="band hero">
   <div class="in">
-    <p class="eyebrow">The Standard at Los Angeles · 3900 S Figueroa St · 1,261 beds, 8 stories, opened 2026</p>
-    <h1 id="headline">Scores 2 out of 10, with no major system due for replacement before 2032</h1>
-    <p class="lede">Its next five years of spending are routine: bed turns, furniture and some flooring. Older buildings nearby face roofs, HVAC and elevators in the same window. Built from public data; open items are flagged below.</p>
-    <div class="figs">
-      <div class="fig"><b id="fScore">2 / 10</b><span>Building score (1 = up to date)</span></div>
-      <div class="fig"><b id="fCap">$1.1M–2.1M</b><span>5-year CapEx range, 2027 to 2031</span></div>
-      <div class="fig"><b id="fBed">$173–341</b><span>Per bed, per year</span></div>
-      <div class="fig"><b>0 of 6</b><span>Major systems due by 2031</span></div>
-    </div>
-    <div class="scale" id="scale" aria-label="Score on a 1 to 10 scale"></div>
-    <div class="scaleL"><span>1 · up to date</span><span>10 · needs major renovation</span></div>
+    <p class="eyebrow">The Standard at Los Angeles · student housing near USC · 1,261 beds · opened 2026</p>
+    <h1>In great shape, with low costs ahead</h1>
+    <p class="lede">We grade every building on three things a renter, manager or buyer cares about. A is best.</p>
+    <div class="grades" id="grades"></div>
   </div>
 </section>
 
+<section class="band"><div class="in">
+  <h2>How it compares nearby</h2>
+  <p class="dek">Same three grades for other student buildings around USC. Older buildings have roofs, air conditioning and elevators wearing out in the next few years.</p>
+  <div class="scroll"><table class="stack" id="cmp2"><thead><tr><th>Building</th><th class="n">Built</th><th class="n">Condition</th><th class="n">Upcoming costs</th><th class="n">Livability</th></tr></thead><tbody></tbody></table></div>
+  <p class="small" style="margin-top:12px">Neighbours are graded from build year only for now. Livability needs a visit or their listings, so it shows as not checked.</p>
+</div></section>
+<section class="band"><div class="in"><details class="more"><summary><span>How we calculated this</span><span class="small">Score rules, system lifespans, the five biggest costs, open questions</span></summary>
 <section class="band"><div class="in two">
   <div>
-    <h2>How the score adds up</h2>
+    <h2>The detailed score behind the grades</h2>
     <p class="dek">Every building starts at 5. Factors that mean more future spending push it up; factors that mean less push it down. Final scores stay between 1 and 10.</p>
     <div class="scroll"><table class="stack" id="scoreT"><thead><tr><th>Factor</th><th>Finding</th><th class="n">Adjustment</th></tr></thead><tbody></tbody></table></div>
     <div class="toggles">
@@ -170,11 +185,7 @@ a{color:var(--brand)}
   </div>
 </div></section>
 
-<section class="band"><div class="in">
-  <h2>Compared with nearby student buildings</h2>
-  <p class="dek">CapEx pressure = 1 + 9 × (share of six major systems at or past their useful life by 2031). Roof, HVAC, water heaters, fire alarm, elevator controls and elevator machinery. Neighbours are scored from build year only, because their replacement history isn't public yet.</p>
-  <div class="scroll"><table class="stack" id="cmp"><thead><tr><th>Building</th><th class="n">Built</th><th class="n">Systems due</th><th class="n">CapEx pressure</th><th class="n">Building score</th><th>Confidence</th></tr></thead><tbody></tbody></table></div>
-</div></section>
+
 
 <section class="band"><div class="in">
   <h2>Open items to confirm with management</h2>
@@ -191,6 +202,7 @@ a{color:var(--brand)}
   </ul>
 </div></section>
 
+</details></div></section>
 <section class="band"><div class="in">
   <h2>Sources</h2>
   <ol class="src">
@@ -227,15 +239,21 @@ const F=[
  {f:'Amenities',find:'7 of 7',v:-1,k:'amen'}];
 const RULES=[['Age 0–5 / 6–15 / 16–25 / 26–40 / 40+','−2 / −1 / 0 / +1 / +2'],['Systems: one near end of life / two or more','+1 / +2'],['Systems recently replaced in an older building','−1'],['Complaints: many / one repeated / few / praise','+2 / +1 / 0 / −1'],['Safety features 4–5 / 2–3 / 0–1','−1 / 0 / +1'],['High crime nearby','+1'],['Amenities 5–7 / 3–4 / 0–2','−1 / 0 / +1']];
 $('rules').innerHTML=RULES.map(([a,b])=>`<tr><td style="font-size:14px">${a}</td><td class="n" style="font-size:14px">${b}</td></tr>`).join('');
+function grades(guard){const el=$('grades');if(!el)return;const safe=guard?4:3,live=safe+7;
+ const G=[{t:'Condition',q:'How worn is it?',g:'A',p:'Brand new in 2026. Roof, air conditioning and elevators all have 10+ years left.',f:'Nothing major wears out before 2032'},
+  {t:'Upcoming costs',q:'What will it need to spend?',g:'A',p:'About '+COSTTXT+' per bed each year, mostly routine move-out cleanups and some flooring.',f:'Budget for 2027 to 2031: '+TOTTXT},
+  {t:'Livability',q:'Is it safe and well equipped?',g:live>=10?'A':'B',p:'Every amenity on our list, including in-unit laundry, gym, pool and study rooms. Safety '+safe+' of 5 features'+(guard?', including guards.':', guards not yet confirmed.'),f:live+' of 12 features'}];
+ el.innerHTML=G.map(x=>`<div class="gc"><div class="g ${x.g.toLowerCase()}">${x.g}</div><h3>${x.t}</h3><span class="q">${x.q}</span><p>${x.p}</p><span class="f">${x.f}</span></div>`).join('')}
+let COSTTXT='',TOTTXT='';
 const sgn=v=>v>0?'+'+v:v<0?'−'+Math.abs(v):'0',cls=v=>v>0?'pos':v<0?'neg':'z';
 function score(){
   const guard=$('tGuard').checked,flip=$('tFlip').checked;
   const rows=F.map(r=>{let v=r.v,find=r.find;if(r.k==='safe'&&guard){v=-1;find='4 of 5: adds guards or patrol'}if(flip&&(r.k==='safe'||r.k==='amen'))v=-v;return{...r,v,find}});
   const total=Math.max(1,Math.min(10,5+rows.reduce((s,r)=>s+r.v,0)));
   $('scoreT').tBodies[0].innerHTML=`<tr><td>Starting point</td><td class="muted">Every building</td><td class="n"><span class="adj z">5</span></td></tr>`+rows.map(r=>`<tr><td>${r.f}</td><td>${r.find}</td><td class="n"><span class="adj ${cls(r.v)}">${sgn(r.v)}</span></td></tr>`).join('')+`<tr class="tot"><td>Final score</td><td></td><td class="n"><span class="adj ${total>5?'pos':'neg'}" style="font-size:17px">${total}</span></td></tr>`;
-  $('scale').innerHTML=Array.from({length:10},(_,i)=>`<div class="${i+1===total?'on':''}${i+1===2&&total!==2?' was':''}">${i+1}</div>`).join('');
-  $('fScore').textContent=total+' / 10';
-  $('headline').textContent=`Scores ${total} out of 10, with no major system due for replacement before 2032`;
+  (($('scale'))||{}).innerHTML=Array.from({length:10},(_,i)=>`<div class="${i+1===total?'on':''}${i+1===2&&total!==2?' was':''}">${i+1}</div>`).join('');
+  
+  grades(guard);
 }
 $('tGuard').onchange=score;$('tFlip').onchange=score;score();
 
@@ -255,7 +273,8 @@ const TOP=[
  {n:'Pool pumps, heater, filters',d:'Rooftop pool mechanical parts',when:'2031',lo:2*700+2525+250,hi:2*1300+5550+1500,basis:'Two pumps, one heater, filters at replacement prices',f:'miss',ft:'Pool size unknown, likely low'}];
 const tot=TOP.reduce((s,t)=>[s[0]+t.lo,s[1]+t.hi],[0,0]);
 $('top').tBodies[0].innerHTML=TOP.map((t,i)=>`<tr><td><span class="rk">${i+1}</span></td><td class="what"><b>${t.n}</b><span>${t.d}</span></td><td style="white-space:nowrap">${t.when}</td><td class="n"><b>${range(t.lo,t.hi)}</b></td><td><span class="small">${t.basis}</span><br><span class="flag ${t.f}">${t.ft}</span></td></tr>`).join('')+`<tr class="tot"><td></td><td>Five-year total</td><td>2027–2031</td><td class="n">${range(tot[0],tot[1])}</td><td class="small">${'$'+Math.round(tot[0]/BEDS/5)}–${Math.round(tot[1]/BEDS/5)} per bed per year</td></tr>`;
-$('fCap').textContent=range(tot[0],tot[1]);$('fBed').textContent='$'+Math.round(tot[0]/BEDS/5)+'–'+Math.round(tot[1]/BEDS/5);
+
+COSTTXT='$'+Math.round(tot[0]/BEDS/5)+' to $'+Math.round(tot[1]/BEDS/5);TOTTXT=range(tot[0],tot[1]);grades($('tGuard').checked);
 $('noFloor').textContent=range(tot[0]-TOP[1].lo,tot[1]-TOP[1].hi);$('noTurns').textContent=range(tot[0]-TOP[0].lo,tot[1]-TOP[0].hi);
 
 /* by year */
@@ -271,7 +290,10 @@ const MAJ=[15,15,12,15,10,20];
 const due=b=>MAJ.filter(e=>b+e<=WIN[1]).length;
 const ageAdj=a=>a<=5?-2:a<=15?-1:a<=25?0:a<=40?1:2;
 const B=[{n:'The Standard',b:2026,us:1,sc:2,c:'Public data, open items listed'},{n:'University Gateway',b:2010,c:'Build year only'},{n:'West 27th Place',b:2011,note:'Sources list 2010 or 2011',c:'Build year only'},{n:'Icon Plaza',b:2012,c:'Build year only'}];
-$('cmp').tBodies[0].innerHTML=B.map(x=>{const d=due(x.b),p=Math.round(1+9*d/6),sysAdj=d>=2?2:d===1?1:0,s=x.sc||Math.max(1,Math.min(10,5+ageAdj(2026-x.b)+sysAdj)),pc=p<=3?'p1':p<=6?'p2':'p3',sc=s<=3?'p1':s<=6?'p2':'p3';
+const gAge=a=>a<=5?0:a<=15?1:a<=25?2:a<=40?3:4,L='ABCD';
+$('cmp2').tBodies[0].innerHTML=B.map(x=>{const d=due(x.b),cond=L[Math.min(3,gAge(2026-x.b)+(d>=2?1:0))],cost=L[d===0?0:d<=2?1:d<=4?2:3],liv=x.us?'A':null;
+ return`<tr class="${x.us?'us':''}"><td><b>${x.n}</b>${x.note?`<br><span class="small">${x.note}</span>`:''}</td><td class="n">${x.b}</td><td class="n"><span class="gr ${cond.toLowerCase()}">${cond}</span></td><td class="n"><span class="gr ${cost.toLowerCase()}">${cost}</span></td><td class="n">${liv?`<span class="gr">${liv}</span>`:'<span class="gr na">Not checked</span>'}</td></tr>`}).join('');
+const _cmpOld=B.map(x=>{const d=due(x.b),p=Math.round(1+9*d/6),sysAdj=d>=2?2:d===1?1:0,s=x.sc||Math.max(1,Math.min(10,5+ageAdj(2026-x.b)+sysAdj)),pc=p<=3?'p1':p<=6?'p2':'p3',sc=s<=3?'p1':s<=6?'p2':'p3';
  return`<tr class="${x.us?'us':''}"><td><b>${x.n}</b>${x.note?`<br><span class="small">${x.note}</span>`:''}</td><td class="n">${x.b}</td><td class="n">${d} of 6</td><td class="n"><span class="pill ${pc}">${p}</span></td><td class="n"><span class="pill ${sc}">${s}</span>${x.us?'':'<span class="small"> prov.</span>'}</td><td><span class="flag ${x.us?'est':'miss'}">${x.c}</span></td></tr>`}).join('');
 }
 </script>
