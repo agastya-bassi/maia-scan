@@ -473,7 +473,7 @@ async function design(text){
  if(C&&C.use){const s=await C.use('sample');if(s){
   const prompt=`You are an interior designer. Design a living room for this request: "${text}".
 Reply with JSON only, no prose: {"name": short style name, "summary": one sentence under 20 words, "wall": hex, "accent": hex for a feature back wall or null, "floor": [hue 0-60, saturation 0-70, lightness offset -25 to 20] for wood planks (hue 30 is oak, lower is redder, negative lightness is darker), "rug": hex, "rugBorder": hex, "sofa": hex, "pillow1": hex, "pillow2": hex, "wood": hex for the coffee table and side table, "art": [4 hex colours for an abstract painting], "shade": hex lamp shade, "pot": hex plant pot, "shelf": hex bookcase, "light": hex sunlight tint, warm or cool}. Use realistic, tasteful colours that work together.`;
-  return{spec:clean(await s.json(prompt,{modelTier:'quick'})),by:'Claude'}}}
+  return{spec:clean(await s.json(prompt,{model:'claude-haiku-5-5',modelTier:'quick'})),by:'Claude'}}}
  const t=text.toLowerCase();const k=Object.keys(STYLES).find(k=>t.includes(k.toLowerCase().split(/[ -]/)[0]))||(/dark|moody|black|night/.test(t)?'Dark moody':/beach|blue|coast|light|airy/.test(t)?'Coastal':/leather|loft|metal|concrete/.test(t)?'Industrial':/retro|walnut|60s|70s|rust/.test(t)?'Mid-century':'Japandi');
  return{spec:STYLES[k],by:'local'}}
 async function run(spec){
